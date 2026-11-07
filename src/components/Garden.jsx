@@ -288,20 +288,28 @@ const Garden = ({ tasks, onAddTask, onCompleteTask, onDeleteTask, onUpdateTask, 
         updateSelectedChunks(visibleChunks.filter(chunk => chunk.id !== chunkId));
     };
 
-    const saveTaskDetails = async () => {
-        if (!selectedTask || !taskDraft.title.trim() || isTaskSaving) return;
-
-        const deadline = taskDraft.date
-            ? new Date(`${taskDraft.date}T${taskDraft.time || '09:00'}`).toISOString()
+    const saveTaskDetails = async (overrides = {}) => {
+        if (!selectedTask || isTaskSaving) return;
+        const draft = { ...taskDraft, ...overrides };
+        if (overrides && Object.keys(overrides).length > 0) setTaskDraft(draft);
+        // An emptied title keeps the old one rather than saving a blank task.
+        const title = draft.title.trim() || selectedTask.title;
+        const deadline = draft.date
+            ? new Date(`${draft.date}T${draft.time || '09:00'}`).toISOString()
             : null;
+        const subject = draft.subject.trim() || null;
+        const unchanged = title === (selectedTask.title || '')
+            && (deadline || null) === (selectedTask.deadline || null)
+            && subject === (selectedTask.subject || null);
+        if (unchanged) {
+            setIsTaskDraftDirty(false);
+            return;
+        }
 
         setIsTaskSaving(true);
         try {
-            await onUpdateTask(selectedTask.id, {
-                title: taskDraft.title.trim(),
-                deadline,
-                subject: taskDraft.subject.trim() || null
-            });
+            await onUpdateTask(selectedTask.id, { title, deadline, subject });
+            setTaskDraft((prev) => ({ ...prev, title }));
             setIsTaskDraftDirty(false);
         } catch (error) {
             console.error('Failed to save task details:', error);
@@ -342,7 +350,21 @@ const Garden = ({ tasks, onAddTask, onCompleteTask, onDeleteTask, onUpdateTask, 
         return groups;
     }, {});
 
+    const todayKey = localDateKey(new Date());
+    const isCurrentWeek = weekDayKeys.has(todayKey);
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+    // On the current week, anything already past surfaces in one Overdue
+    // section instead of hiding under the days that have gone by.
+    const overdueTasks = isCurrentWeek
+        ? activeTasks
+            .filter((task) => task.deadline && new Date(task.deadline) < startOfToday && !Number.isNaN(new Date(task.deadline).getTime()))
+            .sort((a, b) => new Date(a.deadline) - new Date(b.deadline))
+        : [];
+    const overdueIds = new Set(overdueTasks.map((task) => task.id));
+
     activeTasks.forEach((task) => {
+        if (overdueIds.has(task.id)) return;
         const key = localDateKey(task.deadline);
         if (key && weekDayKeys.has(key)) tasksByDay[key].push(task);
     });
@@ -375,7 +397,7 @@ const Garden = ({ tasks, onAddTask, onCompleteTask, onDeleteTask, onUpdateTask, 
                 setSortBy, setTaskView, showCurrentWeek, showRelativeDue, sortedTasks, sortBy,
                 saveTaskDetails, taskDraft, toggleChunkExpanded, uniqueSubjects, updateChunk, updateNestedSubtask, updateNestedDraft,
                 updateTaskDraft, visibleChunks, taskView, tasksByDay, unscheduledTasks, weekDays, weekStart, weekTaskCount,
-                moveWeek, toggleDueMode: () => setShowRelativeDue((shown) => !shown),
+                moveWeek, overdueTasks, isCurrentWeek, toggleDueMode: () => setShowRelativeDue((shown) => !shown),
             }}
         />
     );
