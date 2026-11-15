@@ -1902,11 +1902,11 @@ button.week-row__body:active {
     color: var(--color-accent);
   }
 
-  :where(.project-card, .learning-path-card, .today-secretary) {
+  :where(.project-card, .learning-path-card) {
     transition: transform 220ms var(--ease-ios), box-shadow 220ms var(--ease-out);
   }
 
-  :is(.project-card, .learning-path-card, .today-secretary):hover {
+  :is(.project-card, .learning-path-card):hover {
     box-shadow: var(--shadow-floating) !important;
     transform: translateY(-1px);
   }

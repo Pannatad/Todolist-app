@@ -18,7 +18,7 @@
 
 .today-home__views .ui-segmented {
   display: flex;
-  width: min(100%, 18rem);
+  width: min(100%, 24rem);
 }
 
 .today-home__views .ui-segmented__item {

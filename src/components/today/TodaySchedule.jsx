@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { scheduleEnergyColor } from '../../utils/scheduleEnergy';
+import EnergyRibbon from './EnergyRibbon';
 
 const HOUR_HEIGHT = 56;
 const MIN_TIMELINE_HOURS = 6;
@@ -29,6 +30,7 @@ const endOfHour = (date) => {
   return result;
 };
 
+// `now` is null for a day other than today: the scale then just spans its events.
 const buildTimeScale = (entries, now, showEarlier) => {
   if (entries.length === 0) return null;
 
@@ -36,12 +38,12 @@ const buildTimeScale = (entries, now, showEarlier) => {
   const lastEntry = entries.reduce((latest, entry) => (
     entry.end > latest ? entry.end : latest
   ), firstEntry.end);
-  const firstReference = showEarlier
+  const firstReference = showEarlier || !now
     ? firstEntry.start
     : new Date(Math.min(firstEntry.start.getTime(), now.getTime()));
   const rangeStart = startOfHour(firstReference);
   const requestedEnd = endOfHour(new Date(
-    Math.max(lastEntry.getTime(), now.getTime()) + 30 * MINUTE_MS,
+    Math.max(lastEntry.getTime(), now ? now.getTime() : 0) + 30 * MINUTE_MS,
   ));
   const minimumEnd = new Date(rangeStart.getTime() + MIN_TIMELINE_HOURS * HOUR_MS);
   const rangeEnd = requestedEnd > minimumEnd ? requestedEnd : minimumEnd;
@@ -102,22 +104,25 @@ const Block = ({ entry, isPast, lane, laneCount, scale, onOpen }) => {
 /**
  * A proportional day track in the style of Calendar's day view: hours have a
  * fixed height, events are sized by duration, and a red line marks the time.
+ * The energy ribbon on top sums up the whole day. For a day other than today
+ * (`isToday` false) every event shows and there is no time line.
  */
-const TodaySchedule = ({ entries, now, onOpen }) => {
+const TodaySchedule = ({ entries, now, isToday = true, onOpen }) => {
   const [showEarlier, setShowEarlier] = useState(false);
-  const past = entries.filter((entry) => entry.end <= now);
-  const ahead = entries.filter((entry) => entry.end > now);
+  const reference = isToday ? now : null;
+  const past = reference ? entries.filter((entry) => entry.end <= reference) : [];
+  const ahead = reference ? entries.filter((entry) => entry.end > reference) : entries;
   const visibleEntries = showEarlier ? entries : ahead;
-  const scale = buildTimeScale(visibleEntries, now, showEarlier);
+  const scale = buildTimeScale(visibleEntries, reference, showEarlier);
   const { placed, laneCount } = assignLanes(visibleEntries);
-  const nowPosition = scale
-    ? ((now.getTime() - scale.rangeStart.getTime()) / HOUR_MS) * HOUR_HEIGHT
+  const nowPosition = scale && reference
+    ? ((reference.getTime() - scale.rangeStart.getTime()) / HOUR_MS) * HOUR_HEIGHT
     : null;
   const nowIsVisible = nowPosition !== null && nowPosition >= 0 && nowPosition <= scale.height;
 
   return (
-    <section aria-labelledby="today-timeline-heading">
-      <div className="ui-section-title">
+    <section className="day-card day-schedule" aria-labelledby="today-timeline-heading">
+      <header className="day-card__head">
         <h2 id="today-timeline-heading">Schedule</h2>
         {past.length > 0 && (
           <button
@@ -129,11 +134,13 @@ const TodaySchedule = ({ entries, now, onOpen }) => {
             {showEarlier ? 'Hide Earlier' : 'Show Earlier'}
           </button>
         )}
-      </div>
+      </header>
 
-      <div className="ui-card today-timeline">
+      <EnergyRibbon entries={entries} />
+
+      <div className="today-timeline">
         {entries.length === 0 ? (
-          <p className="today-empty">No events today.</p>
+          <p className="today-empty">{isToday ? 'No events today.' : 'Nothing planned yet.'}</p>
         ) : !scale ? (
           <p className="today-empty">That’s everything for today.</p>
         ) : (
@@ -157,7 +164,7 @@ const TodaySchedule = ({ entries, now, onOpen }) => {
                 <Block
                   key={entry.item.id || `${entry.start.toISOString()}-${entry.item.title}`}
                   entry={entry}
-                  isPast={entry.end <= now}
+                  isPast={Boolean(reference) && entry.end <= reference}
                   lane={lane}
                   laneCount={laneCount}
                   scale={scale}
@@ -168,7 +175,7 @@ const TodaySchedule = ({ entries, now, onOpen }) => {
 
             {nowIsVisible && (
               <div className="timeline__now" style={{ top: `${nowPosition}px` }} aria-hidden="true">
-                <time>{timeLabel(now).replace(/\s?[AP]M$/i, '')}</time>
+                <time>{timeLabel(reference).replace(/\s?[AP]M$/i, '')}</time>
                 <span className="timeline__now-dot" />
                 <span className="timeline__now-line" />
               </div>
