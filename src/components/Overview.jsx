@@ -22,7 +22,7 @@ import TopThree from './today/TopThree';
 import DayFocus from './today/DayFocus';
 import SecretarySheet from './today/secretary/SecretarySheet';
 import { useAgentCommands } from './today/useAgentCommands';
-import { updateFocus, updateTopTask } from '../utils/dayPlan';
+import { updateFocus } from '../utils/dayPlan';
 import { BarButton, PageHeader, SegmentedControl } from '../ui';
 import WeeklySummary from './weekly/WeeklySummary';
 import './today/today.css';
@@ -119,7 +119,7 @@ const Overview = ({ onNavigate }) => {
     if (tasks?.length || scheduleItems?.length) generatePatternInsights({ tasks, scheduleItems, habits, sleepData: [] });
   }, [generatePatternInsights, habits, scheduleItems, tasks]);
 
-  const changeTopTask = (index, changes) => updatePlan(viewKey, (plan) => updateTopTask(plan, index, changes));
+  const editPlan = (update) => updatePlan(viewKey, update);
   const changeFocus = (index, changes) => updatePlan(viewKey, (plan) => updateFocus(plan, index, changes));
   const openTask = (task) => { setSelectedTask(task); setShowTaskModal(true); };
   const openSchedule = (item) => { if (item) { setSelectedScheduleItem(item); setShowScheduleModal(true); } else onNavigate('schedule'); };
@@ -173,7 +173,7 @@ const Overview = ({ onNavigate }) => {
       {summaryView === 'week' ? <WeeklySummary now={now} onOpenSchedule={openSchedule} onNavigate={onNavigate} /> : (
       <div className="day-board" key={viewKey}>
         <div className="day-board__plan">
-          <TopThree plan={dayPlan} isTomorrow={isTomorrow} onChangeTask={changeTopTask} />
+          <TopThree plan={dayPlan} isTomorrow={isTomorrow} onEdit={editPlan} />
           <DayFocus focus={dayPlan.focus} isTomorrow={isTomorrow} onChange={changeFocus} />
         </div>
         <div className="day-board__schedule">

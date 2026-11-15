@@ -1,7 +1,8 @@
 import { Check, Clock3 } from 'lucide-react';
-import { ESTIMATE_OPTIONS, formatEstimate, plannedMinutes } from '../../utils/dayPlan';
+import { ESTIMATE_OPTIONS, formatEstimate, plannedMinutes, setTopTaskDone, updateTopTask } from '../../utils/dayPlan';
 import AutoGrowField from './AutoGrowField';
 import HeaderChecks from './HeaderChecks';
+import TaskSteps from './TaskSteps';
 
 const SLOTS = [
     { color: '#5856d6', placeholder: (day) => `What would make ${day} a win?` },
@@ -28,11 +29,14 @@ const EstimateChip = ({ minutes, index, onChange }) => (
  * The day's three priorities. The first is the one that decides the day, so
  * it gets the big card; the other two sit side by side beneath it.
  */
-const TopThree = ({ plan, isTomorrow = false, onChangeTask }) => {
+const TopThree = ({ plan, isTomorrow = false, onEdit }) => {
     const day = isTomorrow ? 'tomorrow' : 'today';
     const total = plannedMinutes(plan);
 
-    const setTitle = (index, title) => onChangeTask(index, { title, ...(title.trim() ? {} : { done: false }) });
+    const onChangeTask = (index, changes) => onEdit((current) => updateTopTask(current, index, changes));
+    const setTitle = (index, title) => onChangeTask(index, { title });
+    // Every done switch goes through here so steps follow (and undo restores them).
+    const toggleDone = (index) => onEdit((current) => setTopTaskDone(current, index, !current.topTasks[index]?.done));
     const [hero, ...rest] = plan.topTasks;
     const heroHasTitle = Boolean(hero.title.trim());
     const heroDone = hero.done && heroHasTitle;
@@ -53,7 +57,7 @@ const TopThree = ({ plan, isTomorrow = false, onChangeTask }) => {
                                 checked: hasTitle && task.done,
                                 disabled: !hasTitle,
                                 label: hasTitle ? `${task.done ? 'Uncheck' : 'Check off'} ${task.title}` : `Priority ${index + 1} is empty`,
-                                onToggle: () => onChangeTask(index, { done: !task.done }),
+                                onToggle: () => toggleDone(index),
                             };
                         })}
                     />
@@ -72,13 +76,14 @@ const TopThree = ({ plan, isTomorrow = false, onChangeTask }) => {
                     placeholder={SLOTS[0].placeholder(day)}
                     aria-label="Priority 1"
                 />
+                {heroHasTitle && <TaskSteps task={hero} index={0} onEdit={onEdit} />}
                 <div className="top3-hero__foot">
                     <EstimateChip minutes={hero.minutes} index={0} onChange={(minutes) => onChangeTask(0, { minutes })} />
                     {heroHasTitle && (
                         <button
                             type="button"
                             className="top3-done"
-                            onClick={() => onChangeTask(0, { done: !hero.done })}
+                            onClick={() => toggleDone(0)}
                             aria-pressed={heroDone}
                         >
                             <span className="top3-done__mark" aria-hidden="true"><Check size={13} strokeWidth={3.2} /></span>
@@ -103,13 +108,14 @@ const TopThree = ({ plan, isTomorrow = false, onChangeTask }) => {
                                 placeholder={SLOTS[index].placeholder(day)}
                                 aria-label={`Priority ${index + 1}`}
                             />
+                            {hasTitle && <TaskSteps task={task} index={index} onEdit={onEdit} />}
                             <div className="top3-tile__foot">
                                 <EstimateChip minutes={task.minutes} index={index} onChange={(minutes) => onChangeTask(index, { minutes })} />
                                 {hasTitle && (
                                     <button
                                         type="button"
                                         className="top3-check"
-                                        onClick={() => onChangeTask(index, { done: !task.done })}
+                                        onClick={() => toggleDone(index)}
                                         aria-pressed={done}
                                         aria-label={`${done ? 'Uncheck' : 'Check off'} ${task.title}`}
                                     >
