@@ -80,15 +80,30 @@ const useCompletion = (onComplete) => {
     return [done, complete];
 };
 
-const TaskListRow = ({ task, isCompleted = false, isSelected = false, onComplete, onDelete, onRequestAIHelp, onRestore, onSelect, onStartFocus, showRelativeDue }) => {
+const formatDueTime = (value) => {
+    const due = value ? new Date(value) : null;
+    if (!due || Number.isNaN(due.getTime())) return null;
+    return due.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+};
+
+/**
+ * One task as a Reminders-style row. `dueMode` picks how the deadline reads:
+ * "date" (Nov 8 / Today, 2:00 PM), "relative" (2d left) or "time" (2:00 PM,
+ * for rows already sitting under a day heading).
+ */
+const TaskListRow = ({ task, isCompleted = false, isSelected = false, dueMode = 'date', onComplete, onDelete, onRequestAIHelp, onRestore, onSelect, onStartFocus }) => {
     const [menuOpen, setMenuOpen] = useState(false);
     const [completing, complete] = useCompletion(onComplete);
     const menuRef = useRef(null);
     const color = getColorForSubject(task.subject);
-    const category = task.subject || 'No category';
     const dueState = getTaskDueState(task.deadline, isCompleted);
-    const absoluteDue = formatTaskDueAbsolute(task.deadline, isCompleted);
-    const dueLabel = showRelativeDue ? formatTaskDueRelative(task.deadline) : absoluteDue;
+    const dueLabel = dueMode === 'time'
+        ? formatDueTime(task.deadline)
+        : dueMode === 'relative'
+            ? formatTaskDueRelative(task.deadline)
+            : formatTaskDueAbsolute(task.deadline, isCompleted);
+    const subtasks = normalizeTaskSubtasks(task.subtasks);
+    const doneSubtasks = subtasks.filter((subtask) => subtask.completed).length;
     const estimate = getTaskChunkEstimate(task);
     const checked = isCompleted || completing;
 
@@ -97,8 +112,15 @@ const TaskListRow = ({ task, isCompleted = false, isSelected = false, onComplete
         const closeOnOutsidePress = (event) => {
             if (!menuRef.current?.contains(event.target)) setMenuOpen(false);
         };
+        const closeOnEscape = (event) => {
+            if (event.key === 'Escape') setMenuOpen(false);
+        };
         document.addEventListener('pointerdown', closeOnOutsidePress);
-        return () => document.removeEventListener('pointerdown', closeOnOutsidePress);
+        document.addEventListener('keydown', closeOnEscape);
+        return () => {
+            document.removeEventListener('pointerdown', closeOnOutsidePress);
+            document.removeEventListener('keydown', closeOnEscape);
+        };
     }, [menuOpen]);
 
     return <div className={`task-list-row ${isSelected ? 'is-selected' : ''} ${isCompleted ? 'is-completed' : ''} ${completing ? 'is-completing' : ''} ${dueState.isOverdue ? 'is-overdue' : ''}`}>
@@ -108,10 +130,11 @@ const TaskListRow = ({ task, isCompleted = false, isSelected = false, onComplete
         <button type="button" className="task-row-content" onClick={() => !isCompleted && onSelect(task.id)}>
             <span className="task-row-title">{task.title || 'Untitled task'}</span>
             <span className="task-row-meta">
-                {task.deadline && (
+                {task.deadline && dueLabel && (
                     <span className={`task-row-due${dueState.isOverdue ? ' is-overdue' : ''}${dueState.isDueToday && !dueState.isOverdue ? ' is-today' : ''}`}>{dueLabel}</span>
                 )}
-                <span className="task-row-category"><i style={{ backgroundColor: color.color }} aria-hidden="true" />{category}</span>
+                {task.subject && <span className="task-row-category"><i style={{ backgroundColor: color.color }} aria-hidden="true" />{task.subject}</span>}
+                {subtasks.length > 0 && <span>{doneSubtasks}/{subtasks.length} done</span>}
                 {estimate > 0 && <span>{formatEstimate(estimate)}</span>}
             </span>
         </button>
@@ -126,27 +149,4 @@ const TaskListRow = ({ task, isCompleted = false, isSelected = false, onComplete
     </div>;
 };
 
-const TaskBoardCard = ({ task, isSelected = false, onComplete, onSelect }) => {
-    const [completing, complete] = useCompletion(onComplete);
-    const color = getColorForSubject(task.subject);
-    const due = task.deadline ? new Date(task.deadline) : null;
-    const dueState = getTaskDueState(task.deadline);
-    const time = !due || Number.isNaN(due.getTime())
-        ? null
-        : due.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-
-    return <article className={`task-board-card ${isSelected ? 'is-selected' : ''} ${dueState.isOverdue ? 'is-overdue' : ''} ${completing ? 'is-completing' : ''}`}>
-        <button type="button" className="task-check" onClick={() => complete(task.id)} aria-label={`Complete ${task.title}`} aria-pressed={completing}>
-            <span>{completing && <Check size={12} strokeWidth={3.2} aria-hidden="true" />}</span>
-        </button>
-        <button type="button" className="task-board-card__content" onClick={() => onSelect(task.id)} aria-label={`Open ${task.title}`}>
-            <span className="task-board-card__title">{task.title || 'Untitled task'}</span>
-            <span className="task-board-card__meta">
-                <i style={{ backgroundColor: color.color }} aria-hidden="true" />
-                {[time, task.subject].filter(Boolean).join(' · ') || 'No category'}
-            </span>
-        </button>
-    </article>;
-};
-
-export { ChunkReorderItem, TaskBoardCard, TaskListRow };
+export { ChunkReorderItem, TaskListRow };
