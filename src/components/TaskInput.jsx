@@ -27,16 +27,29 @@ const TaskInput = ({ onAdd, existingSubjects = [] }) => {
     const formRef = useRef(null);
     const titleRef = useRef(null);
 
-    const submit = (event) => {
+    const [saving, setSaving] = useState(false);
+    const [error, setError] = useState('');
+
+    const submit = async (event) => {
         event.preventDefault();
-        if (!title.trim()) return;
+        if (saving || !title.trim()) return;
         const deadline = date ? `${date}T${time || '09:00'}` : null;
-        onAdd({ title: title.trim(), deadline, subject: subject.trim() || null });
+        setSaving(true);
+        setError('');
+        try {
+            const created = await onAdd({ title: title.trim(), deadline, subject: subject.trim() || null });
+            if (!created) throw new Error();
+        } catch {
+            setError('Couldn’t save this task. Try again.');
+            return;
+        } finally {
+            setSaving(false);
+        }
         setTitle('');
         setSubject('');
         setDate('');
         setTime('');
-        titleRef.current?.focus();
+        requestAnimationFrame(() => titleRef.current?.focus());
     };
 
     const expanded = active || title || date || subject;
@@ -52,14 +65,14 @@ const TaskInput = ({ onAdd, existingSubjects = [] }) => {
                 if (!formRef.current?.contains(event.relatedTarget)) setActive(false);
             }}
         >
+            <fieldset disabled={saving}>
             <div className="task-quick-add__row">
-                <button type="submit" className="task-quick-add__plus" disabled={!title.trim()} aria-label="Add task">
-                    <Plus size={18} strokeWidth={2.6} aria-hidden="true" />
-                </button>
+                <Plus size={18} aria-hidden="true" />
                 <label className="task-quick-add__title">
                     <span className="sr-only">Task title</span>
-                    <input ref={titleRef} value={title} onChange={(event) => setTitle(event.target.value)} placeholder="New Task" enterKeyHint="done" />
+                    <input ref={titleRef} value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Add a task…" enterKeyHint="done" />
                 </label>
+                <button type="submit" className="task-add-submit" disabled={!title.trim()}>{saving ? 'Saving…' : 'Add task'}</button>
             </div>
             {expanded && (
                 <div className="task-quick-add__options">
@@ -98,6 +111,8 @@ const TaskInput = ({ onAdd, existingSubjects = [] }) => {
                     </label>
                 </div>
             )}
+            </fieldset>
+            {error && <p role="alert">{error}</p>}
         </form>
     );
 };

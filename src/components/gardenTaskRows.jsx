@@ -67,19 +67,6 @@ const ChunkReorderItem = ({ chunk, expandedChunkIds, newNestedDraft, onAddNested
     );
 };
 
-const useCompletion = (onComplete) => {
-    const [done, setDone] = useState(false);
-    const timer = useRef(null);
-    useEffect(() => () => window.clearTimeout(timer.current), []);
-    const complete = (id) => {
-        if (done) return;
-        setDone(true);
-        // Let the filled circle register before the row leaves the list.
-        timer.current = window.setTimeout(() => onComplete(id), 420);
-    };
-    return [done, complete];
-};
-
 const formatDueTime = (value) => {
     const due = value ? new Date(value) : null;
     if (!due || Number.isNaN(due.getTime())) return null;
@@ -93,7 +80,6 @@ const formatDueTime = (value) => {
  */
 const TaskListRow = ({ task, isCompleted = false, isSelected = false, dueMode = 'date', onComplete, onDelete, onRequestAIHelp, onRestore, onSelect, onStartFocus }) => {
     const [menuOpen, setMenuOpen] = useState(false);
-    const [completing, complete] = useCompletion(onComplete);
     const menuRef = useRef(null);
     const color = getColorForSubject(task.subject);
     const dueState = getTaskDueState(task.deadline, isCompleted);
@@ -105,7 +91,7 @@ const TaskListRow = ({ task, isCompleted = false, isSelected = false, dueMode = 
     const subtasks = normalizeTaskSubtasks(task.subtasks);
     const doneSubtasks = subtasks.filter((subtask) => subtask.completed).length;
     const estimate = getTaskChunkEstimate(task);
-    const checked = isCompleted || completing;
+    const checked = isCompleted;
 
     useEffect(() => {
         if (!menuOpen) return undefined;
@@ -123,11 +109,11 @@ const TaskListRow = ({ task, isCompleted = false, isSelected = false, dueMode = 
         };
     }, [menuOpen]);
 
-    return <div className={`task-list-row ${isSelected ? 'is-selected' : ''} ${isCompleted ? 'is-completed' : ''} ${completing ? 'is-completing' : ''} ${dueState.isOverdue ? 'is-overdue' : ''}`}>
-        <button type="button" className="task-check" onClick={() => isCompleted ? onRestore(task.id) : complete(task.id)} aria-label={isCompleted ? `Restore ${task.title}` : `Complete ${task.title}`} aria-pressed={checked}>
+    return <div className={`task-list-row ${isSelected ? 'is-selected' : ''} ${isCompleted ? 'is-completed' : ''} ${dueState.isOverdue ? 'is-overdue' : ''}`}>
+        <button type="button" className="task-check" onClick={() => isCompleted ? onRestore(task.id) : onComplete(task.id)} aria-label={isCompleted ? `Restore ${task.title}` : `Complete ${task.title}`} aria-pressed={checked}>
             <span>{checked && <Check size={13} strokeWidth={3.2} aria-hidden="true" />}</span>
         </button>
-        <button type="button" className="task-row-content" onClick={() => !isCompleted && onSelect(task.id)}>
+        <button type="button" disabled={isCompleted} className="task-row-content" onClick={() => !isCompleted && onSelect(task.id)}>
             <span className="task-row-title">{task.title || 'Untitled task'}</span>
             <span className="task-row-meta">
                 {task.deadline && dueLabel && (
@@ -141,6 +127,7 @@ const TaskListRow = ({ task, isCompleted = false, isSelected = false, dueMode = 
         <div className="task-overflow" ref={menuRef}>
             <button type="button" className="task-overflow-trigger" onClick={() => setMenuOpen((open) => !open)} aria-label={`Actions for ${task.title}`} aria-haspopup="menu" aria-expanded={menuOpen}><MoreHorizontal size={19} aria-hidden="true" /></button>
             {menuOpen && <div className="ios-menu task-overflow-menu" role="menu" aria-label={`Actions for ${task.title}`}>
+                {!isCompleted && <button type="button" role="menuitem" onClick={() => { onSelect(task.id); setMenuOpen(false); }}>Edit task</button>}
                 {!isCompleted && <button type="button" role="menuitem" onClick={() => { onStartFocus(task); setMenuOpen(false); }}>Focus <Play size={17} aria-hidden="true" /></button>}
                 {!isCompleted && <button type="button" role="menuitem" onClick={() => { onRequestAIHelp(task); setMenuOpen(false); }}>Ask Agent <MessageCircle size={17} aria-hidden="true" /></button>}
                 <button type="button" role="menuitem" className="danger" onClick={() => { setMenuOpen(false); onDelete(task.id); }}>Delete <Trash2 size={17} aria-hidden="true" /></button>

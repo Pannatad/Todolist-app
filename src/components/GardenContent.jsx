@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronLeft, ChevronRight, ListFilter } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ListFilter, Search } from 'lucide-react';
 import { MenuButton, PageHeader, SegmentedControl, Sheet } from '../ui';
 import FocusTimer from './FocusTimer';
 import TaskInput from './TaskInput';
@@ -26,6 +26,7 @@ const SORT_OPTIONS = [
 ];
 
 const GardenContent = ({ view }) => {
+    const [query, setQuery] = useState('');
     const [completedOpen, setCompletedOpen] = useState(false);
     const { completedTasks, existingSubjects, focusTask, handleSelectTask, isCurrentWeek, moveWeek, onAddTask, onCompleteTask, onDeleteTask, onRequestAIHelp, onRestoreTask, onUpdateTask, overdueTasks, selectedSubject, selectedTask, selectedTaskId, setFocusTask, setSelectedSubject, setSortBy, setTaskView, showCurrentWeek, showRelativeDue, sortedTasks, sortBy, taskView, tasksByDay, toggleDueMode, uniqueSubjects, unscheduledTasks, weekDays, weekTaskCount } = view;
 
@@ -76,27 +77,53 @@ const GardenContent = ({ view }) => {
         </div>
     );
 
-    const completed = completedTasks.length > 0 && (
+    const term = taskView === 'list' ? query.trim().toLocaleLowerCase() : '';
+    const matchesSearch = task => [task.title, task.subject, task.description]
+        .some(value => String(value || '').toLocaleLowerCase().includes(term));
+    const visibleCompleted = completedTasks.filter(matchesSearch);
+    const visibleTasks = sortedTasks.filter(matchesSearch);
+    const today = new Date();
+    const groups = new Map();
+    for (const task of visibleTasks) {
+        const due = task.deadline && new Date(task.deadline);
+        let label = 'Open tasks';
+        if (sortBy === 'deadline') {
+            if (!due || Number.isNaN(due.getTime())) label = 'No date';
+            else if (due < today) label = 'Overdue';
+            else if (due.toDateString() === today.toDateString()) label = 'Today';
+            else label = 'Upcoming';
+        }
+        if (!groups.has(label)) groups.set(label, []);
+        groups.get(label).push(task);
+    }
+
+    const completed = visibleCompleted.length > 0 && (
         <div className="completed-disclosure">
             <button type="button" className="ui-text-button" onClick={() => setCompletedOpen((open) => !open)} aria-expanded={completedOpen}>
-                {completedOpen ? 'Hide Completed' : `Show Completed (${completedTasks.length})`}
+                {completedOpen ? 'Hide Completed' : `Show Completed (${visibleCompleted.length})`}
             </button>
             {completedOpen && (
                 <div className="ui-group task-list">
-                    {completedTasks.map((task) => <TaskListRow key={task.id} task={task} isCompleted dueMode="date" {...rowProps} />)}
+                    {visibleCompleted.map((task) => <TaskListRow key={task.id} task={task} isCompleted dueMode="date" {...rowProps} />)}
                 </div>
             )}
         </div>
     );
 
     const list = <>
-        {sortedTasks.length > 0
-            ? renderGroup(sortedTasks, showRelativeDue ? 'relative' : 'date')
-            : <div className="ui-group task-empty"><strong>No tasks</strong><span>{selectedSubject === 'all' ? 'You’re all caught up.' : 'Nothing in this category.'}</span></div>}
+        {Array.from(groups, ([label, items]) => (
+            <section key={label} className="task-section">
+                <h2>{label} <span>{items.length}</span></h2>
+                {renderGroup(items, showRelativeDue ? 'relative' : 'date')}
+            </section>
+        ))}
+        {!visibleTasks.length && <div className="task-empty">
+            <strong>{term ? 'No open tasks match your search' : selectedSubject === 'all' ? 'No open tasks' : 'No open tasks in this category'}</strong>
+            {term ? <button className="ui-text-button" onClick={() => setQuery('')}>Clear search</button> : <span>Add a task above to get started.</span>}
+        </div>}
         {completed}
     </>;
 
-    const today = new Date();
     const agenda = <>
         <div className="task-week-nav" aria-label="Week navigation">
             <h2 className="task-week-nav__range">{formatWeekLabel(weekDays)}</h2>
@@ -156,14 +183,16 @@ const GardenContent = ({ view }) => {
             title="Tasks"
             actions={<MenuButton icon={ListFilter} label="Filter tasks" sections={filterSections} active={selectedSubject !== 'all'} />}
         />
-        <SegmentedControl
-            ariaLabel="Task view"
-            value={taskView}
-            onChange={setTaskView}
-            className="task-view-segments"
-            items={[{ id: 'week', label: 'Week' }, { id: 'list', label: 'List' }]}
-        />
         <TaskInput onAdd={onAddTask} existingSubjects={existingSubjects} />
+        <div className="task-toolbar">
+            <SegmentedControl ariaLabel="Task view" value={taskView} onChange={setTaskView}
+                className="task-view-segments" items={[{ id: 'list', label: 'All tasks' }, { id: 'week', label: 'Week' }]} />
+            {taskView === 'list' && <label className="task-search">
+                <Search size={16} aria-hidden="true" />
+                <input type="search" aria-label="Search tasks" placeholder="Search tasks" value={query} onChange={event => setQuery(event.target.value)} />
+            </label>}
+        </div>
+        {selectedSubject !== 'all' && <button className="ui-text-button" onClick={() => setSelectedSubject('all')} aria-label={`Clear category filter: ${selectedSubject}`}>{selectedSubject} ×</button>}
         <div className="task-layout">
             <main id={taskView === 'week' ? 'task-week-view' : 'task-list-view'}>{taskView === 'week' ? agenda : list}</main>
         </div>

@@ -45,7 +45,7 @@ const localDateKey = (value) => {
 
 const Garden = ({ tasks, onAddTask, onCompleteTask, onDeleteTask, onUpdateTask, onRestoreTask, onRequestAIHelp, existingSubjects = [] }) => {
     const [sortBy, setSortBy] = useState('deadline');
-    const [taskView, setTaskView] = useState('week');
+    const [taskView, setTaskView] = useState('list');
     const [weekStart, setWeekStart] = useState(() => startOfWeek());
     const [selectedSubject, setSelectedSubject] = useState('all');
     const [selectedTaskId, setSelectedTaskId] = useState(() => {
@@ -331,7 +331,7 @@ const Garden = ({ tasks, onAddTask, onCompleteTask, onDeleteTask, onUpdateTask, 
     // Sorting Logic
     const sortedTasks = [...activeTasks].sort((a, b) => {
         if (sortBy === 'deadline') {
-            if (!a.deadline) return 1;
+            if (!a.deadline) return b.deadline ? 1 : 0;
             if (!b.deadline) return -1;
             return new Date(a.deadline) - new Date(b.deadline);
         }
