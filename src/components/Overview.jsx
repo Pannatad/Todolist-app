@@ -168,19 +168,16 @@ const Overview = ({ onNavigate }) => {
         />
       </div>
 
-      {/* Phones: one column. iPad and desktop: the plan on the left, the schedule on the right. */}
       <div id="today-summary-panel" role="tabpanel" aria-label={summaryView === 'week' ? 'This week' : isTomorrow ? 'Tomorrow' : 'Today'}>
-      {summaryView === 'week' ? <WeeklySummary now={now} onOpenSchedule={openSchedule} onNavigate={onNavigate} /> : (
-      <div className="day-board" key={viewKey}>
-        <div className="day-board__plan">
-          <TopThree plan={dayPlan} isTomorrow={isTomorrow} onEdit={editPlan} />
-          <DayFocus focus={dayPlan.focus} isTomorrow={isTomorrow} onChange={changeFocus} />
-        </div>
-        <div className="day-board__schedule">
-          <TodaySchedule entries={entries} now={now} isToday={!isTomorrow} onOpen={openSchedule} />
-        </div>
-      </div>
-      )}
+        {summaryView === 'week' ? (
+          <WeeklySummary now={now} onOpenSchedule={openSchedule} onNavigate={onNavigate} />
+        ) : (
+          <div className="day-board" key={viewKey}>
+            <TopThree plan={dayPlan} isTomorrow={isTomorrow} onEdit={editPlan} />
+            <TodaySchedule entries={entries} now={now} isToday={!isTomorrow} onOpen={openSchedule} />
+            <DayFocus focus={dayPlan.focus} isTomorrow={isTomorrow} onChange={changeFocus} />
+          </div>
+        )}
       </div>
 
       <SecretarySheet open={showSecretary} onClose={() => setShowSecretary(false)} now={now} onOpenTask={openTask} onOpenSchedule={openSchedule} chatSuggestion={secretary} onAskChat={() => askAgent(secretary.prompt)} />

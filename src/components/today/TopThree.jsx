@@ -1,14 +1,10 @@
-import { Check, Clock3 } from 'lucide-react';
+import { Check, Clock3, Flag } from 'lucide-react';
 import { ESTIMATE_OPTIONS, formatEstimate, plannedMinutes, setTopTaskDone, updateTopTask } from '../../utils/dayPlan';
 import AutoGrowField from './AutoGrowField';
 import HeaderChecks from './HeaderChecks';
 import TaskSteps from './TaskSteps';
 
-const SLOTS = [
-    { color: '#5856d6', placeholder: (day) => `What would make ${day} a win?` },
-    { color: '#ff9500', placeholder: () => 'Second priority' },
-    { color: '#30b0c7', placeholder: () => 'Third priority' },
-];
+const SECONDARY_PLACEHOLDERS = ['Second priority', 'Third priority'];
 
 const EstimateChip = ({ minutes, index, onChange }) => (
     <label className={`plan-chip${minutes ? ' has-value' : ''}`}>
@@ -26,8 +22,7 @@ const EstimateChip = ({ minutes, index, onChange }) => (
 );
 
 /**
- * The day's three priorities. The first is the one that decides the day, so
- * it gets the big card; the other two sit side by side beneath it.
+ * The day's leading priority and two supporting priorities.
  */
 const TopThree = ({ plan, isTomorrow = false, onEdit }) => {
     const day = isTomorrow ? 'tomorrow' : 'today';
@@ -42,38 +37,34 @@ const TopThree = ({ plan, isTomorrow = false, onEdit }) => {
     const heroDone = hero.done && heroHasTitle;
 
     return (
-        <section className="plan-section" aria-labelledby="top3-heading">
+        <section className="day-priorities" aria-labelledby="top3-heading">
             <header className="plan-head">
-                <h2 id="top3-heading">Top 3</h2>
-                <span className="plan-head__end">
-                    {total > 0 && <span>{formatEstimate(total)} planned</span>}
-                    <HeaderChecks
-                        label="Priorities done"
-                        items={plan.topTasks.map((task, index) => {
-                            const hasTitle = Boolean(task.title.trim());
-                            return {
-                                key: task.id,
-                                color: SLOTS[index].color,
-                                checked: hasTitle && task.done,
-                                disabled: !hasTitle,
-                                label: hasTitle ? `${task.done ? 'Uncheck' : 'Check off'} ${task.title}` : `Priority ${index + 1} is empty`,
-                                onToggle: () => toggleDone(index),
-                            };
-                        })}
-                    />
-                </span>
+                <h2 id="top3-heading">Top 3 priorities</h2>
+                <HeaderChecks
+                    label="Priorities done"
+                    items={plan.topTasks.map((task, index) => {
+                        const hasTitle = Boolean(task.title.trim());
+                        return {
+                            key: task.id,
+                            checked: hasTitle && task.done,
+                            disabled: !hasTitle,
+                            label: hasTitle ? `${task.done ? 'Uncheck' : 'Check off'} ${task.title}` : `Priority ${index + 1} is empty`,
+                            onToggle: () => toggleDone(index),
+                        };
+                    })}
+                />
             </header>
 
             <div className={`top3-hero${heroDone ? ' is-done' : ''}`}>
                 <span className="top3-hero__eyebrow">
-                    <span className="top3-num" aria-hidden="true">1</span>
+                    <span className="top3-hero__icon"><Flag size={16} aria-hidden="true" /></span>
                     Most important
                 </span>
                 <AutoGrowField
                     className="top3-field top3-hero__field"
                     value={hero.title}
                     onChange={(title) => setTitle(0, title)}
-                    placeholder={SLOTS[0].placeholder(day)}
+                    placeholder={`What would make ${day} a win?`}
                     aria-label="Priority 1"
                 />
                 {heroHasTitle && <TaskSteps task={hero} index={0} onEdit={onEdit} />}
@@ -93,23 +84,22 @@ const TopThree = ({ plan, isTomorrow = false, onEdit }) => {
                 </div>
             </div>
 
-            <div className="top3-tiles">
+            <ol className="top3-list" start={2} role="list">
                 {rest.map((task, offset) => {
                     const index = offset + 1;
                     const hasTitle = Boolean(task.title.trim());
                     const done = task.done && hasTitle;
                     return (
-                        <div key={task.id} className={`top3-tile${done ? ' is-done' : ''}`} style={{ '--slot': SLOTS[index].color }}>
+                        <li key={task.id} className={`top3-row${done ? ' is-done' : ''}`}>
                             <span className="top3-num" aria-hidden="true">{index + 1}</span>
                             <AutoGrowField
-                                className="top3-field top3-tile__field"
+                                className="top3-field top3-row__field"
                                 value={task.title}
                                 onChange={(title) => setTitle(index, title)}
-                                placeholder={SLOTS[index].placeholder(day)}
+                                placeholder={SECONDARY_PLACEHOLDERS[offset]}
                                 aria-label={`Priority ${index + 1}`}
                             />
-                            {hasTitle && <TaskSteps task={task} index={index} onEdit={onEdit} />}
-                            <div className="top3-tile__foot">
+                            <div className="top3-row__actions">
                                 <EstimateChip minutes={task.minutes} index={index} onChange={(minutes) => onChangeTask(index, { minutes })} />
                                 {hasTitle && (
                                     <button
@@ -123,10 +113,12 @@ const TopThree = ({ plan, isTomorrow = false, onEdit }) => {
                                     </button>
                                 )}
                             </div>
-                        </div>
+                            {hasTitle && <TaskSteps task={task} index={index} onEdit={onEdit} compact />}
+                        </li>
                     );
                 })}
-            </div>
+            </ol>
+            {total > 0 && <p className="top3-total"><Clock3 size={14} aria-hidden="true" />{formatEstimate(total)} planned</p>}
         </section>
     );
 };

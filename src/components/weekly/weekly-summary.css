@@ -1,30 +1,3 @@
-.today-home {
-  min-width: 0;
-}
-
-.today-home__content {
-  max-width: 36rem;
-  margin-inline: auto;
-  padding: 0.25rem 0.75rem 15rem;
-}
-
-.today-home__content.is-weekly {
-  max-width: 72rem;
-}
-
-.today-home__views {
-  margin: var(--space-xs) 0 var(--space-lg);
-}
-
-.today-home__views .ui-segmented {
-  display: flex;
-  width: min(100%, 24rem);
-}
-
-.today-home__views .ui-segmented__item {
-  flex: 1;
-}
-
 .weekly-summary {
   min-width: 0;
   color: var(--color-ink);
@@ -240,7 +213,6 @@
 .week-delete-button { border: 0; background: transparent; color: var(--color-error); }
 .week-sheet-actions button:disabled { opacity: 0.6; cursor: default; }
 
-.today-home :where(button, input, textarea, [tabindex="0"]):focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
 .weekly-summary :where(button) { transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out); }
 @media (hover: hover) {
   .week-task-open:hover, .week-milestone-open:hover, .week-check:not(:disabled):hover { background: var(--color-paper-2); }
@@ -249,7 +221,6 @@
 }
 
 @media (min-width: 640px) {
-  .today-home__content { padding-inline: 0; padding-bottom: 11rem; }
   .week-task-open { flex-direction: row; align-items: center; justify-content: space-between; gap: var(--space-md); }
   .week-task-subject { max-width: 10rem; flex: 0 0 auto; padding: 0.15rem 0.5rem; border-radius: var(--radius-pill); background: var(--color-paper-2); }
 }

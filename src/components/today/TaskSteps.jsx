@@ -10,7 +10,7 @@ const newStepId = () => `step-${Date.now().toString(36)}${Math.random().toString
  * next step, Backspace on an empty step removes it, blank steps tidy away
  * when you leave them. Checking every step finishes the priority.
  */
-const TaskSteps = ({ task, index, onEdit }) => {
+const TaskSteps = ({ task, index, onEdit, compact = false }) => {
     const listRef = useRef(null);
     const focusNext = useRef(null);
 
@@ -32,9 +32,11 @@ const TaskSteps = ({ task, index, onEdit }) => {
     };
     const remove = (id) => onEdit((plan) => removeSubtask(plan, index, id));
     const canAdd = task.subtasks.length < MAX_SUBTASKS;
+    const showIconOnly = compact && task.subtasks.length === 0;
+    const addLabel = showIconOnly ? `Add step to ${task.title}` : undefined;
 
     return (
-        <div className="steps" ref={listRef}>
+        <div className={`steps${showIconOnly ? ' steps--compact' : ''}`} ref={listRef}>
             {task.subtasks.length > 0 && (
                 <ul className="steps__list" aria-label={`Steps for ${task.title}`}>
                     {task.subtasks.map((step, position) => {
@@ -88,9 +90,9 @@ const TaskSteps = ({ task, index, onEdit }) => {
                 </ul>
             )}
             {canAdd && (
-                <button type="button" className="step-add" onClick={() => add()}>
+                <button type="button" className="step-add" onClick={() => add()} aria-label={addLabel} title={addLabel}>
                     <Plus size={14} strokeWidth={2.6} aria-hidden="true" />
-                    {task.subtasks.length ? 'Add step' : 'Break into steps'}
+                    {!showIconOnly && (task.subtasks.length ? 'Add step' : 'Break into steps')}
                 </button>
             )}
         </div>

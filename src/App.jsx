@@ -292,7 +292,7 @@ function App() {
 
                   <AgentLauncher>
                     {(openAgent) => (
-                      <div className="app-shell">
+                      <div className="app-shell" data-active-tab={activeTab}>
                         <Sidebar
                           selectedTab={selectedTab}
                           onSelect={navigateTo}
