@@ -26,9 +26,9 @@ try {
   if (!supabaseUrl || !supabaseAnonKey) {
     console.error("Supabase keys missing! Check .env or Vercel Settings.");
     const warning = document.createElement('div');
-    warning.style.cssText = 'position:fixed;top:0;left:0;right:0;background:red;color:white;text-align:center;padding:10px;z-index:9999;';
+    warning.style.cssText = 'background:#9f251e;color:white;text-align:center;padding:6px;font-size:13px;';
     warning.innerText = '⚠️ Supabase Keys Missing! App running in Guest Mode. Check Vercel Environment Variables.';
-    document.body.appendChild(warning);
+    document.body.prepend(warning);
   }
 
   createRoot(document.getElementById('root')).render(

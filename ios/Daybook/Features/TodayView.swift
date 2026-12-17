@@ -17,6 +17,7 @@ struct TodayView: View {
     @ScaledMetric(relativeTo: .largeTitle) private var daySize = 72
     @ScaledMetric(relativeTo: .title) private var clockSize = 36
     @State private var section: Section = .plan
+    @State private var showingAssistant = false
     @State private var showingCalendar = false
 
     var body: some View {
@@ -42,6 +43,9 @@ struct TodayView: View {
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
                 .background(Color(uiColor: .systemBackground).ignoresSafeArea())
+                .sheet(isPresented: $showingAssistant) {
+                    TodayAssistant(store: store, day: date)
+                }
                 .sheet(isPresented: $showingCalendar) {
                     calendarSheet(now: now)
                 }
@@ -73,7 +77,9 @@ struct TodayView: View {
         }
 
         return VStack(alignment: .leading, spacing: 24) {
-            TodayPriorities(priorities: store.priorities(on: day)) { rank, priority in
+            TodayPriorities(priorities: store.priorities(on: day), day: day,
+                            candidates: tasks.filter { calendar.isDate($0.start, inSameDayAs: day) }
+                                + store.events(on: day, calendar: calendar)) { rank, priority in
                 store.setPriority(priority, at: rank, on: day)
             }
             TodayChecklist(tasks: tasks, day: day, edit: edit, toggle: store.toggle) {
@@ -84,7 +90,7 @@ struct TodayView: View {
 
     private func dayHeader(now: Date, isToday: Bool) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
+            HStack(spacing: 3) {
                 Button {
                     showingCalendar = true
                 } label: {
@@ -98,6 +104,22 @@ struct TodayView: View {
 
                 Spacer()
 
+                Button { showingAssistant = true } label: {
+                    Image(systemName: "bubble.left.fill")
+                        .font(.system(size: 26))
+                        .foregroundStyle(.white)
+                        .overlay {
+                            HStack(spacing: 5) {
+                                Capsule().frame(width: 4, height: 8)
+                                Capsule().frame(width: 4, height: 8)
+                            }
+                            .foregroundStyle(PlannerStyle.accent)
+                            .offset(y: -2)
+                        }
+                        .frame(width: 48, height: 48)
+                        .background(PlannerStyle.accent, in: Circle())
+                }
+                .accessibilityLabel("AI assistant")
                 account
                 moveDayButton(offset: -1, symbol: "chevron.backward", label: "Previous day")
                 moveDayButton(offset: 1, symbol: "chevron.forward", label: "Next day")

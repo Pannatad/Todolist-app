@@ -2,13 +2,13 @@ import SwiftUI
 
 struct TodayPriorities: View {
     let priorities: [Int: DayPriority]
+    let day: Date
+    let candidates: [PlannerEntry]
     let update: (Int, DayPriority?) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
-    @State private var editingRank = 1
-    @State private var draft = ""
-    @State private var showingEditor = false
+    @State private var editor: PriorityDraft?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -36,21 +36,14 @@ struct TodayPriorities: View {
                         .background(PlannerStyle.selection, in: RoundedRectangle(cornerRadius: 14))
                 }
             }
+            if let rank = (1...3).first(where: { priorities[$0] == nil }) {
+                PrioritySuggestions(day: day, entries: candidates, priorities: priorities) { title in
+                    update(rank, DayPriority(title: title))
+                }
+            }
         }
-        .alert("Goal \(editingRank)", isPresented: $showingEditor) {
-            TextField("Priority", text: $draft)
-            Button("Save") {
-                let title = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-                guard !title.isEmpty else { return }
-                let existing = priorities[editingRank]
-                update(editingRank, DayPriority(title: title,
-                    isComplete: existing?.title == title && existing?.isComplete == true))
-            }
-            .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            if priorities[editingRank] != nil {
-                Button("Clear goal", role: .destructive) { update(editingRank, nil) }
-            }
-            Button("Cancel", role: .cancel) {}
+        .sheet(item: $editor) { draft in
+            PriorityEditor(draft: draft, day: day) { update(draft.rank, $0) }
         }
     }
 
@@ -116,8 +109,61 @@ struct TodayPriorities: View {
     }
 
     private func edit(_ rank: Int) {
-        editingRank = rank
-        draft = priorities[rank]?.title ?? ""
-        showingEditor = true
+        editor = PriorityDraft(rank: rank, current: priorities[rank])
+    }
+}
+
+struct PriorityDraft: Identifiable {
+    let id = UUID()
+    let rank: Int
+    let current: DayPriority?
+    var suggested: String?
+}
+
+struct PriorityEditor: View {
+    let draft: PriorityDraft
+    let day: Date
+    let update: (DayPriority?) -> Void
+    @State private var text: String
+    @FocusState private var focused: Bool
+    @Environment(\.dismiss) private var dismiss
+
+    init(draft: PriorityDraft, day: Date, update: @escaping (DayPriority?) -> Void) {
+        self.draft = draft
+        self.day = day
+        self.update = update
+        _text = State(initialValue: draft.suggested ?? draft.current?.title ?? "")
+    }
+
+    var body: some View {
+        let title = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        NavigationStack {
+            Form {
+                Section(day.formatted(.dateTime.weekday(.wide).month().day())) {
+                    TextField("What matters most?", text: $text, axis: .vertical)
+                        .lineLimit(2...5).focused($focused).accessibilityLabel("Priority")
+                    if let current = draft.current {
+                        if draft.suggested != nil && draft.suggested != current.title {
+                            Text("Replacing " + current.title).font(.caption).foregroundStyle(.secondary)
+                        }
+                        Button("Clear priority", role: .destructive) { update(nil); dismiss() }
+                    }
+                }
+            }
+            .navigationTitle("Priority \(draft.rank)").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        let done = draft.current?.title == title && draft.current?.isComplete == true
+                        update(DayPriority(title: title, isComplete: done))
+                        dismiss()
+                    }.disabled(title.isEmpty)
+                }
+            }
+            .onAppear { focused = true }
+        }
+        .presentationDetents([.medium, .large])
+        .tint(PlannerStyle.accent)
     }
 }

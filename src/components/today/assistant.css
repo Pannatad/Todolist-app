@@ -1,0 +1,32 @@
+.today-assistant, .today-assistant fieldset {
+  display: grid;
+  min-width: 0;
+  gap: .8rem;
+  color: var(--color-ink);
+}
+.today-assistant fieldset { padding: 0; border: 0; margin: 0; }
+.today-assistant p { font-size: var(--text-sm); color: var(--color-muted); margin: .4rem .85rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.today-assistant .form-field { padding-right: .4rem; min-height: 3.5rem; }
+.today-assistant .bar-button:disabled { opacity: .5; }
+.today-assistant .today-text-button, .assistant-date, .assistant-row {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+}
+.assistant-date { justify-content: space-between; }
+.assistant-date input { background: transparent; color: var(--color-accent); }
+.assistant-row { width: 100%; text-align: left; min-height: 3.4rem; padding: .65rem .9rem; }
+.assistant-row + .assistant-row { border-top: 1px solid var(--color-rule); }
+.assistant-row > span, .assistant-row > button:nth-child(2) { flex: 1; padding-inline: .6rem; text-align: left; overflow-wrap: anywhere; }
+.assistant-row time { font-variant-numeric: tabular-nums; font-size: var(--text-sm); }
+.assistant-row small { display: block; color: var(--color-muted); font-size: var(--text-xs); }
+
+.today-home .bar-button.assistant-launch {
+  width: 3rem;
+  height: 3rem;
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+  border: 0;
+}
+.today-home .assistant-launch::after { inset: 0; }
+.today-home .nav-bar__inner { min-height: 3.25rem; }

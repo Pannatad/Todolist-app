@@ -99,7 +99,9 @@ const ScheduleEventModal = ({
                 recurrenceDaysOfWeek: event.recurrence_days_of_week || [],
                 recurrenceEndDate: event.recurrence_end_date || '',
                 notes: source.notes || '',
-                priority: normalizeSchedulePriority(source.priority)
+                priority: normalizeSchedulePriority(source.priority),
+                // Apply assistant suggestions only in the initial scope.
+                ...(!canCustomizeDay || editScope === 'day' ? defaults : {})
             });
         } else if (selectedDate) {
             setFormData(prev => ({

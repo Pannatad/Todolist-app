@@ -18,7 +18,7 @@ struct PlannerAssistant: View {
     @State private var preview = false
     @AppStorage("planner.webServer") private var server = defaultServer
 
-    private static var defaultServer: String {
+    static var defaultServer: String {
         #if targetEnvironment(simulator)
         "http://127.0.0.1:5173"
         #else

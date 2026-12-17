@@ -8,6 +8,7 @@ import { toLocalDateKey } from '../../utils/scheduleOccurrences';
 import { attentionQueue, deadlineCountdown } from '../../utils/todayQueue';
 import DeadlineCountdown from '../DeadlineCountdown';
 import TopThree from './TopThree';
+import PrioritySuggestions from './PrioritySuggestions';
 import DayFocus from './DayFocus';
 
 const Action = ({ label, icon: Icon, onClick, pressed }) => (
@@ -28,7 +29,7 @@ function priorityDetails(slot, date, now) {
   return details.join(' · ');
 }
 
-export default function DayTasks({ plan, previousPlan, tasks, events, links, date, now, tomorrow, edit, changeFocus,
+export default function DayTasks({ plan, previousPlan, tasks, entries, events, links, date, now, tomorrow, edit, changeFocus,
   onAdd, onOpen, onSchedule, onToggle, onLater, onAll }) {
   const [editing, setEditing] = useState(false);
   const [choosing, setChoosing] = useState(false);
@@ -105,6 +106,8 @@ export default function DayTasks({ plan, previousPlan, tasks, events, links, dat
           </div>
         ))}
         {empty >= 0 && <button className="day-add" onClick={() => { setSearch(''); setChoosing(true); }}><Plus size={16}/> Add priority</button>}
+        {empty >= 0 && <PrioritySuggestions day={toLocalDateKey(date)} tasks={tasks} entries={entries}
+          links={links} now={now} slots={slots} />}
       </section>
       <section>
         <header className="plan-head">

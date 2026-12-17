@@ -18,6 +18,7 @@ import TaskModal from './TaskModal';
 import AgentConfirmationModal from './AgentConfirmationModal';
 import DailyRitualModal from './DailyRitualModal';
 import TodaySchedule from './today/TodaySchedule';
+import TodayAssistant from './today/TodayAssistant';
 import DayTasks from './today/DayTasks';
 import { nextOpening } from '../utils/todayQueue';
 import { isTaskCompleted, getTaskChunkEstimate } from '../utils/taskState';
@@ -27,6 +28,14 @@ import { useAgentCommands } from './today/useAgentCommands';
 import { updateFocus } from '../utils/dayPlan';
 import { BarButton, PageHeader } from '../ui';
 import './today/today.css';
+
+function AssistantFace() {
+  return (
+    <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true" fill="currentColor">
+      <path fillRule="evenodd" d="M16 4C7.7 4 2 8 2 15c0 4.1 2.1 7 5.5 9l-.9 4.1c-.2 1 .7 1.5 1.5 1l5.6-3.2 2.3.1c8.3 0 14-4 14-11S24.3 4 16 4Zm-4.5 7a2 2 0 0 0-2 2v4a2 2 0 0 0 4 0v-4a2 2 0 0 0-2-2Zm9 0a2 2 0 0 0-2 2v4a2 2 0 0 0 4 0v-4a2 2 0 0 0-2-2Z" />
+    </svg>
+  );
+}
 
 const Overview = ({ onNavigate }) => {
   const { tasks, addTask, updateTask, deleteTask, completeTask, restoreTask, scheduleItems, addScheduleItem, updateScheduleItem, deleteScheduleItem } = useTask();
@@ -67,6 +76,7 @@ const Overview = ({ onNavigate }) => {
   const [showScheduleModal, setShowScheduleModal] = useState(false);
   const [showTaskModal, setShowTaskModal] = useState(false);
   const [showDailyRitual, setShowDailyRitual] = useState(false);
+  const [showAssistant, setShowAssistant] = useState(false);
   const [showSecretary, setShowSecretary] = useState(false);
   const [ritualCompletedAt, setRitualCompletedAt] = useState(null);
 
@@ -199,6 +209,8 @@ const Overview = ({ onNavigate }) => {
         )}
         actions={(
           <>
+            <BarButton icon={AssistantFace} className="assistant-launch" tone="primary" label="AI assistant" onClick={() => setShowAssistant(true)}
+              aria-haspopup="dialog" aria-expanded={showAssistant} />
             <BarButton
               icon={NotebookPen}
               label={`Secretary: ${secretary.message}`}
@@ -220,10 +232,11 @@ const Overview = ({ onNavigate }) => {
         <TodaySchedule entries={entries} now={now} current={current} onOpen={openSchedule}
           onCreate={date => schedule(null, null, date)} tasks={tasks} eventLinks={links.events} onToggle={toggleTask} />
         <DayTasks plan={dayPlan} previousPlan={previousPlan} date={now} now={now}
-          tasks={tasks} events={scheduleItems} links={links} edit={editPlan} changeFocus={changeFocus}
+          tasks={tasks} entries={entries} events={scheduleItems} links={links} edit={editPlan} changeFocus={changeFocus}
           onAdd={addTask} onOpen={openTask} onToggle={toggleTask} onSchedule={schedule}
           onLater={later} onAll={() => onNavigate('tasks')} />
       </div>
+      {showAssistant && <TodayAssistant links={links} now={now} initialDay={todayKey} onClose={() => setShowAssistant(false)} onToggle={toggleTask} />}
       <SecretarySheet open={showSecretary} onClose={() => setShowSecretary(false)} now={now} onOpenTask={openTask} onOpenSchedule={openSchedule} chatSuggestion={secretary} onAskChat={() => askAgent(secretary.prompt)} />
       <DailyRitualModal isOpen={showDailyRitual} onClose={() => setShowDailyRitual(false)} profile={profile} tasks={tasks} scheduleItems={scheduleItems} habits={todaysHabits} getHabitLog={getHabitLog} logHabit={logHabit} addScheduleItem={addScheduleItem} onOpenTask={openTask} onNavigate={onNavigate} onAskAgent={(action) => { sendMessage(action); openSidebar(); }} onComplete={setRitualCompletedAt} />
       <ScheduleEventModal key={selectedScheduleItem?.id || draft?.date.getTime() || 'new'} isOpen={showScheduleModal}

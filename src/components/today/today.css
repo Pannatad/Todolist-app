@@ -800,3 +800,11 @@
 .day-event .timeline-block.is-compact .timeline-block__title { line-height: 1.1; }
 .day-event .event-check svg { max-height: 100%; }
 .day-capture input[type=search] { min-height: 2.25rem; }
+
+.top3-field, .focus-row__field { min-height: 1.5em; }
+.priority-suggestions { margin-top: .5rem; }
+.priority-suggestions h3 { color: var(--color-muted); font-size: var(--text-sm); font-weight: 500; margin-bottom: .25rem; }
+.priority-suggestions .day-line { width: 100%; text-align: left; }
+.priority-suggestions .day-line > svg { margin-inline: .65rem; color: var(--color-accent); }
+.priority-suggestions .day-name { font-weight: 500; }
+.priority-suggestions .day-name small { display: block; }
