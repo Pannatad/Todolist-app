@@ -1,0 +1,113 @@
+/* Shared palette for daily planning and navigation. */
+.app-shell:is([data-active-tab="today"], [data-active-tab="tasks"], [data-active-tab="plan"]) {
+  --color-paper: #fff;
+  --color-paper-2: #f5f5f5;
+  --color-card: #fff;
+  --color-card-raised: #fff;
+  --color-fill: #f2f2f2;
+  --color-fill-strong: #e8e8e8;
+  --color-rule: #e2e2e2;
+  --color-rule-2: #c9c9c9;
+  --color-ink: #171717;
+  --color-muted: #626262;
+  --color-neutral: #424242;
+  --color-accent: #171717;
+  --color-accent-hover: #333;
+  --color-accent-soft: #ededed;
+  --color-accent-ink: #fff;
+  --color-focus: #555;
+  --material-bar: rgb(255 255 255 / 0.94);
+  --material-thick: #fff;
+  --today-lead-surface: #171717;
+  --today-lead-ink: #fafafa;
+  --today-lead-muted: #b7b7b7;
+  --today-lead-fill: #2a2a2a;
+  --today-lead-rule: #454545;
+}
+
+.dark .app-shell:is([data-active-tab="today"], [data-active-tab="tasks"], [data-active-tab="plan"]) {
+  --color-paper: #101010;
+  --color-paper-2: #202020;
+  --color-card: #181818;
+  --color-card-raised: #222;
+  --color-fill: #292929;
+  --color-fill-strong: #3a3a3a;
+  --color-rule: #393939;
+  --color-rule-2: #595959;
+  --color-ink: #f5f5f5;
+  --color-muted: #acacac;
+  --color-neutral: #ddd;
+  --color-accent: #f5f5f5;
+  --color-accent-hover: #ddd;
+  --color-accent-soft: #343434;
+  --color-accent-ink: #171717;
+  --color-focus: #ccc;
+  --material-bar: rgb(16 16 16 / 0.94);
+  --material-thick: #202020;
+  --today-lead-surface: #f5f5f5;
+  --today-lead-ink: #171717;
+  --today-lead-muted: #595959;
+  --today-lead-fill: #e8e8e8;
+  --today-lead-rule: #ccc;
+}
+
+@media (min-width: 64rem) {
+  .app-shell:is([data-active-tab="today"], [data-active-tab="tasks"], [data-active-tab="plan"]) .sidebar {
+    border-inline-end: var(--rule-hair) solid var(--color-rule);
+    background: var(--color-paper-2);
+  }
+}
+
+:is(.today-home, .task-workbench, .plan-page) .large-title {
+  padding-block: var(--space-sm) var(--space-md);
+}
+
+:is(.today-home, .task-workbench, .plan-page) .large-title__row > .large-title__text {
+  font-size: 3rem;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  overflow-wrap: anywhere;
+}
+
+:is(.today-home, .task-workbench, .plan-page) .large-title > .large-title__eyebrow {
+  margin-bottom: var(--space-xs);
+  font-weight: 500;
+}
+
+:is(.today-home, .task-workbench, .plan-page) .bar-button,
+:is(.today-home, .task-workbench, .plan-page) .nav-avatar {
+  border: var(--rule-hair) solid var(--color-rule-2);
+  box-shadow: none;
+}
+
+:is(.task-toolbar .task-view-segments, .plan-page .plan-page__segments) {
+  display: flex;
+  border: var(--rule-hair) solid var(--color-rule);
+  border-radius: var(--radius-pill);
+  background: var(--color-paper);
+}
+
+:is(.task-toolbar, .plan-page__segments) .ui-segmented__thumb {
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+  box-shadow: none;
+}
+
+:is(.task-toolbar, .plan-page__segments) .ui-segmented__item {
+  min-height: 2.5rem;
+  border-radius: var(--radius-pill);
+}
+
+:is(.task-toolbar, .plan-page__segments) .ui-segmented__item.is-active {
+  color: var(--color-accent-ink);
+}
+
+@media (min-width: 48rem) {
+  :is(.today-home, .task-workbench, .plan-page) .large-title {
+    padding-block: var(--space-md);
+  }
+
+  :is(.today-home, .task-workbench, .plan-page) .large-title__row > .large-title__text {
+    font-size: 2.75rem;
+  }
+}

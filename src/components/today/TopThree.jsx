@@ -24,14 +24,15 @@ const EstimateChip = ({ minutes, index, onChange }) => (
 /**
  * The day's leading priority and two supporting priorities.
  */
-const TopThree = ({ plan, isTomorrow = false, onEdit }) => {
+const TopThree = ({ plan, isTomorrow = false, onEdit, onLinkedToggle }) => {
     const day = isTomorrow ? 'tomorrow' : 'today';
     const total = plannedMinutes(plan);
 
     const onChangeTask = (index, changes) => onEdit((current) => updateTopTask(current, index, changes));
-    const setTitle = (index, title) => onChangeTask(index, { title });
+    // A custom label becomes a standalone priority. Leave the source task intact.
+    const setTitle = (index, title) => onChangeTask(index, { title, taskId: null });
     // Every done switch goes through here so steps follow (and undo restores them).
-    const toggleDone = (index) => onEdit((current) => setTopTaskDone(current, index, !current.topTasks[index]?.done));
+    const toggleDone = (index) => plan.topTasks[index].task ? onLinkedToggle(index) : onEdit((current) => setTopTaskDone(current, index, !current.topTasks[index]?.done));
     const [hero, ...rest] = plan.topTasks;
     const heroHasTitle = Boolean(hero.title.trim());
     const heroDone = hero.done && heroHasTitle;
@@ -55,6 +56,9 @@ const TopThree = ({ plan, isTomorrow = false, onEdit }) => {
                 />
             </header>
 
+            {plan.topTasks.some(slot => slot.task) && (
+                <p className="form-section-label">Renaming a linked priority separates it from its task.</p>
+            )}
             <div className={`top3-hero${heroDone ? ' is-done' : ''}`}>
                 <span className="top3-hero__eyebrow">
                     <span className="top3-hero__icon"><Flag size={16} aria-hidden="true" /></span>
@@ -67,7 +71,7 @@ const TopThree = ({ plan, isTomorrow = false, onEdit }) => {
                     placeholder={`What would make ${day} a win?`}
                     aria-label="Priority 1"
                 />
-                {heroHasTitle && <TaskSteps task={hero} index={0} onEdit={onEdit} />}
+                {heroHasTitle && !hero.task && <TaskSteps task={hero} index={0} onEdit={onEdit} />}
                 <div className="top3-hero__foot">
                     <EstimateChip minutes={hero.minutes} index={0} onChange={(minutes) => onChangeTask(0, { minutes })} />
                     {heroHasTitle && (
@@ -113,7 +117,7 @@ const TopThree = ({ plan, isTomorrow = false, onEdit }) => {
                                     </button>
                                 )}
                             </div>
-                            {hasTitle && <TaskSteps task={task} index={index} onEdit={onEdit} compact />}
+                            {hasTitle && !task.task && <TaskSteps task={task} index={index} onEdit={onEdit} compact />}
                         </li>
                     );
                 })}

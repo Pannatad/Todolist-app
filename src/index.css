@@ -736,7 +736,6 @@
 .task-toolbar { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:10px 0 16px; border-bottom:1px solid var(--color-rule); }
 .task-toolbar__title { display:flex; align-items:baseline; min-width:0; }
 .task-toolbar h1 { display:inline; margin:0 8px 0 0; font-size:1.375rem; font-weight:700; }
-.task-toolbar span { color:var(--color-muted); font-size:.8125rem; }
 .task-toolbar-controls { display:flex; min-width:0; align-items:center; gap:8px; }
 .task-toolbar-controls .ui-segmented { flex:0 0 auto; }
 .task-toolbar-controls .ui-segmented__item { min-height:44px; padding-inline:12px; }

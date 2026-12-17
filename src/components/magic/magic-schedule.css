@@ -1949,7 +1949,7 @@
   --magic-purple: var(--color-accent);
   --magic-purple-soft: var(--color-accent-soft);
   --magic-line: var(--color-rule);
-  --magic-now: var(--color-error);
+  --magic-now: var(--color-ink);
 }
 
 .dark .magic-schedule {
@@ -2242,6 +2242,13 @@
   box-shadow: var(--shadow-card);
 }
 
+.plan-page .magic-canvas-card,
+.plan-page .magic-inspector {
+  border: 1px solid var(--color-rule);
+  border-radius: 1rem;
+  box-shadow: none;
+}
+
 .magic-toolbar {
   display: flex;
   flex: 0 0 auto;
@@ -2350,7 +2357,7 @@
 
 .magic-mobile-day-picker button.is-selected.is-today strong {
   background: var(--magic-now);
-  color: #fff;
+  color: var(--color-paper);
 }
 
 .magic-time-heading,
@@ -2386,7 +2393,7 @@
 
 .magic-day-heading.is-today strong {
   background: var(--magic-now);
-  color: #fff;
+  color: var(--color-paper);
   font-weight: 600;
 }
 
@@ -3970,7 +3977,7 @@
   transform: translateY(-50%);
   border-radius: 999px;
   background: var(--magic-now);
-  color: #fff;
+  color: var(--color-paper);
   padding: 0.0625rem 0.3125rem;
   font-size: 0.625rem;
   font-weight: 600;

@@ -42,6 +42,7 @@ const normalizeTask = (task, index) => {
     return {
         id: typeof task?.id === 'string' && task.id ? task.id : `slot-${index + 1}`,
         title,
+        ...(task?.taskId != null ? { taskId: task.taskId } : {}),
         minutes: cleanMinutes(task?.minutes),
         done,
         subtasks,

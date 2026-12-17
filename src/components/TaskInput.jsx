@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Calendar, Clock, Plus, Tag } from 'lucide-react';
+import { Calendar, Clock, Plus, Tag, Settings2 } from 'lucide-react';
 
 const dateKey = (offset = 0) => {
     const date = new Date();
@@ -23,6 +23,7 @@ const TaskInput = ({ onAdd, existingSubjects = [] }) => {
     const [subject, setSubject] = useState('');
     const [date, setDate] = useState('');
     const [time, setTime] = useState('');
+    const [details, setDetails] = useState(false);
     const [active, setActive] = useState(false);
     const formRef = useRef(null);
     const titleRef = useRef(null);
@@ -45,6 +46,7 @@ const TaskInput = ({ onAdd, existingSubjects = [] }) => {
         } finally {
             setSaving(false);
         }
+        setDetails(false);
         setTitle('');
         setSubject('');
         setDate('');
@@ -67,12 +69,12 @@ const TaskInput = ({ onAdd, existingSubjects = [] }) => {
         >
             <fieldset disabled={saving}>
             <div className="task-quick-add__row">
-                <Plus size={18} aria-hidden="true" />
+                <Plus size={18} aria-hidden="true" onClick={() => titleRef.current?.focus()} />
                 <label className="task-quick-add__title">
                     <span className="sr-only">Task title</span>
-                    <input ref={titleRef} value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Add a task…" enterKeyHint="done" />
+                    <input ref={titleRef} value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Add a task…" autoComplete="off" enterKeyHint="done" />
                 </label>
-                <button type="submit" className="task-add-submit" disabled={!title.trim()}>{saving ? 'Saving…' : 'Add task'}</button>
+                <button type="submit" className="task-add-submit" disabled={!title.trim()}>{saving ? 'Saving…' : 'Add'}</button>
             </div>
             {expanded && (
                 <div className="task-quick-add__options">
@@ -85,12 +87,16 @@ const TaskInput = ({ onAdd, existingSubjects = [] }) => {
                                 type="button"
                                 className={`task-quick-add__chip${selected ? ' is-selected' : ''}`}
                                 aria-pressed={selected}
-                                onClick={() => setDate(selected ? '' : key)}
+                                onClick={() => { setDate(selected ? '' : key); setTime(''); }}
                             >
-                                {shortcut.label}
+                                Due {shortcut.label.toLowerCase()}
                             </button>
                         );
                     })}
+                    <button type="button" className="task-quick-add__chip" aria-expanded={details} onClick={() => setDetails(!details)}>
+                        <Settings2 size={14} aria-hidden="true" /> Details
+                    </button>
+                    {details && <>
                     <label className={`pill-field${date ? ' is-set' : ''}`}>
                         <Calendar size={15} aria-hidden="true" />
                         <span className="sr-only">Due date</span>
@@ -109,9 +115,13 @@ const TaskInput = ({ onAdd, existingSubjects = [] }) => {
                         <input value={subject} onChange={(event) => setSubject(event.target.value)} list="task-categories" placeholder="Category" />
                         <datalist id="task-categories">{existingSubjects.map((item) => <option key={item} value={item} />)}</datalist>
                     </label>
+                    </>}
                 </div>
             )}
             </fieldset>
+            {!details && (subject || time || (date && !DATE_SHORTCUTS.some(item => dateKey(item.offset) === date))) && (
+                <small className="task-draft-meta">{[date, time, subject].filter(Boolean).join(' · ')}</small>
+            )}
             {error && <p role="alert">{error}</p>}
         </form>
     );

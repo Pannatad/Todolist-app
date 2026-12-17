@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Reorder, useDragControls } from 'framer-motion';
-import { Check, ChevronDown, GripVertical, MessageCircle, MoreHorizontal, Play, Trash2, X } from 'lucide-react';
+import { Check, ChevronDown, Flag, GripVertical, MessageCircle, MoreHorizontal, Play, Trash2, X } from 'lucide-react';
+import DeadlineCountdown from './DeadlineCountdown';
+import { deadlineCountdown } from '../utils/todayQueue';
 import { RowMenu } from '../ui';
 import { getColorForSubject } from '../constants/subjects';
 import { getTaskChunkEstimate, normalizeTaskSubtasks } from '../utils/taskState';
@@ -78,16 +80,17 @@ const formatDueTime = (value) => {
  * "date" (Nov 8 / Today, 2:00 PM), "relative" (2d left) or "time" (2:00 PM,
  * for rows already sitting under a day heading).
  */
-const TaskListRow = ({ task, isCompleted = false, isSelected = false, dueMode = 'date', onComplete, onDelete, onRequestAIHelp, onRestore, onSelect, onStartFocus }) => {
+const TaskListRow = ({ task, now, pinned, onPin, isCompleted = false, isSelected = false, dueMode = 'date', onComplete, onDelete, onRequestAIHelp, onRestore, onSelect, onStartFocus }) => {
     const [menuOpen, setMenuOpen] = useState(false);
     const menuRef = useRef(null);
     const color = getColorForSubject(task.subject);
-    const dueState = getTaskDueState(task.deadline, isCompleted);
+    const countdown = isCompleted ? null : deadlineCountdown(task.deadline, now);
+    const dueState = getTaskDueState(task.deadline, isCompleted, now);
     const dueLabel = dueMode === 'time'
         ? formatDueTime(task.deadline)
         : dueMode === 'relative'
-            ? formatTaskDueRelative(task.deadline)
-            : formatTaskDueAbsolute(task.deadline, isCompleted);
+            ? countdown?.overdue ? formatTaskDueRelative(task.deadline, now) : null
+            : formatTaskDueAbsolute(task.deadline, isCompleted || countdown?.overdue, now);
     const subtasks = normalizeTaskSubtasks(task.subtasks);
     const doneSubtasks = subtasks.filter((subtask) => subtask.completed).length;
     const estimate = getTaskChunkEstimate(task);
@@ -124,6 +127,14 @@ const TaskListRow = ({ task, isCompleted = false, isSelected = false, dueMode = 
                 {estimate > 0 && <span>{formatEstimate(estimate)}</span>}
             </span>
         </button>
+        <DeadlineCountdown countdown={countdown} deadline={task.deadline} />
+        {!isCompleted && onPin && (
+            <button type="button" className="task-pin" disabled={pinned} onClick={() => onPin(task)}
+                title={pinned ? 'In today’s Top 3' : 'Add to today’s Top 3'}
+                aria-label={pinned ? `${task.title} is in today’s Top 3` : `Prioritize ${task.title} today`}>
+                <Flag size={16} fill={pinned ? 'currentColor' : 'none'} aria-hidden="true" />
+            </button>
+        )}
         <div className="task-overflow" ref={menuRef}>
             <button type="button" className="task-overflow-trigger" onClick={() => setMenuOpen((open) => !open)} aria-label={`Actions for ${task.title}`} aria-haspopup="menu" aria-expanded={menuOpen}><MoreHorizontal size={19} aria-hidden="true" /></button>
             {menuOpen && <div className="ios-menu task-overflow-menu" role="menu" aria-label={`Actions for ${task.title}`}>
