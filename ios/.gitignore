@@ -1,0 +1,13 @@
+# Xcode per-user state
+xcuserdata/
+*.xcuserstate
+
+# Local Xcode/tool caches
+com.apple.DeveloperTools/
+
+# Build output
+build/
+DerivedData/
+
+# Generated at build time from the web app's .env (see scripts/configure-cloud.py)
+PlannerCloud.plist
