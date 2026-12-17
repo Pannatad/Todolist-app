@@ -6,6 +6,7 @@ import {
     ChevronLeft,
     ChevronRight,
     CircleHelp,
+    Flag,
     Clock3,
     LayoutTemplate,
 
@@ -64,7 +65,7 @@ import { ScheduleEnergyControl } from '../ScheduleEnergyField';
 // remains compact; the timeline itself is intentionally scrollable.
 const START_HOUR = 0;
 const END_HOUR = 24;
-const HOUR_HEIGHT = 72;
+const HOUR_HEIGHT = 64;
 const DAY_MINUTES = (END_HOUR - START_HOUR) * 60;
 const timelineTimeLabel = (minutes) => new Date(2000, 0, 1, Math.floor(minutes / 60) % 24).toLocaleTimeString([], { hour: 'numeric' });
 const DAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
@@ -80,14 +81,6 @@ const mondayFor = (input) => {
     const day = date.getDay();
     date.setDate(date.getDate() - (day === 0 ? 6 : day - 1));
     return date;
-};
-
-// Text color that stays readable on a solid (selected) block: dark on light hues like yellow.
-const readableOn = (hex) => {
-    const value = parseInt(String(hex).replace('#', ''), 16);
-    if (Number.isNaN(value)) return '#fff';
-    const [r, g, b] = [(value >> 16) & 255, (value >> 8) & 255, value & 255];
-    return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.62 ? 'rgb(0 0 0 / 0.82)' : '#fff';
 };
 
 // Week title with the year set apart, like Calendar: "November 9–15" + "2026".
@@ -119,9 +112,11 @@ const parentId = (item) => item.parentItemId || item.parent_item_id || null;
 const recurrenceType = (item) => item.recurrenceType || item.recurrence_type || 'none';
 
 const timeLabel = (date) => new Date(date).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-const rangeLabel = (item) => {
+const calendarTime = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
+const rangeLabel = (item, compact = false) => {
     const start = itemStart(item);
     const end = new Date(start.getTime() + itemDuration(item) * 60000);
+    if (compact) return calendarTime.formatRange(start, end).replace(/\s*–\s*/, '–');
     return `${timeLabel(start)} – ${timeLabel(end)}`;
 };
 
@@ -840,7 +835,7 @@ const MagicSchedule = ({
         const start = itemStart(item);
         const minutes = start.getHours() * 60 + start.getMinutes();
         let top = ((minutes - START_HOUR * 60) / 60) * HOUR_HEIGHT;
-        let height = Math.max(24, (itemDuration(item) / 60) * HOUR_HEIGHT);
+        let height = Math.max(16, (itemDuration(item) / 60) * HOUR_HEIGHT);
         const shell = itemKind(item) === SCHEDULE_ITEM_KINDS.FLEXIBLE_SHELL;
         const nested = Boolean(parentId(item));
         const lane = overlapLayout[String(item.id)] || { laneIndex: 0, laneCount: 1 };
@@ -862,15 +857,15 @@ const MagicSchedule = ({
             <button
                 key={`${item._type}-${item.id}-${item._dateKey}`}
                 type="button"
-                className={`magic-event ${shell ? 'is-shell' : ''} ${nested ? 'is-nested' : ''} ${schedulePriorityClass(priority)} ${selectedItem?.id === item.id ? 'is-selected' : ''}`}
+                title={`${item.title} · ${rangeLabel(item)} · ${schedulePriorityLabel(priority)}`}
+                className={`magic-event ${height < 48 ? 'is-short' : ''} ${shell ? 'is-shell' : ''} ${nested ? 'is-nested' : ''} ${schedulePriorityClass(priority)} ${selectedItem?.id === item.id ? 'is-selected' : ''}`}
                 style={{
                     // A 1px inset on each end leaves a hairline gap between back-to-back blocks.
                     top: top + 1,
                     height: height - 2,
                     '--event-lane-left': `${(lane.laneIndex / lane.laneCount) * 100}%`,
                     '--event-lane-width': `${100 / lane.laneCount}%`,
-                    '--event-color': eventColor,
-                    '--event-on': readableOn(eventColor)
+                    '--event-color': eventColor
                 }}
                 onClick={(event) => {
                     event.stopPropagation();
@@ -882,12 +877,16 @@ const MagicSchedule = ({
                 aria-label={`${shell ? 'Flexible shell' : nested ? 'Nested event' : 'Event'} ${item.title}, ${rangeLabel(item)}${priority === 2 ? '' : `, ${schedulePriorityLabel(priority)}`}`}
             >
                 <span className="magic-event__header">
-                    <span className="magic-event__mark" aria-hidden="true" />
                     <span className="magic-event__title">{item.title}</span>
-                    {priority === 3 && height >= 42 && <span className="magic-event__priority" aria-hidden="true">Must</span>}
+                    {priority === 3 && <Flag className="magic-event__priority" size={11} fill="currentColor" aria-hidden="true" />}
                 </span>
-                {height >= 42 && <span className="magic-event__time">{rangeLabel(item)}</span>}
-                {nested && <span className="magic-event__badge">Nested</span>}
+                {height >= 48 && !shell && (
+                    <span className="magic-event__time">
+                        <span className="magic-event__range">{rangeLabel(item, true)}</span>
+                        <span className="magic-event__start">{calendarTime.format(start)}</span>
+                    </span>
+                )}
+                {nested && height >= 68 && <span className="magic-event__badge">Nested</span>}
             </button>
         );
     };
@@ -1168,13 +1167,14 @@ const MagicSchedule = ({
                         </div>
                     )}
                     <div className="magic-canvas-scroll" ref={canvasScrollRef}>
-                        <div className="magic-canvas" ref={canvasRef} style={{ '--day-count': visibleDates.length }}>
+                        <div className="magic-canvas" ref={canvasRef} style={{ '--day-count': visibleDates.length, '--hour-height': `${HOUR_HEIGHT}px` }}>
                             <div className="magic-time-heading" />
                             {visibleDates.map((date, dayIndex) => (
                                 <button
                                     type="button"
                                     key={`heading-${toLocalDateKey(date)}`}
                                     className={`magic-day-heading ${toLocalDateKey(date) === todayKey ? 'is-today' : ''}`}
+                                    aria-pressed={toLocalDateKey(date) === selectedDateKey}
                                     style={{ '--day-index': dayIndex }}
                                     onClick={() => setSelectedDate(date)}
                                 >
