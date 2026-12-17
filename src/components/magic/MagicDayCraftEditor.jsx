@@ -5,11 +5,8 @@ import {
     ChevronDown,
     ChevronLeft,
     ChevronRight,
-    Copy,
-    FileText,
     Minus,
     Plus,
-    Sparkles,
     Trash2
 } from 'lucide-react';
 import { RowMenu, SegmentedControl, Sheet } from '../../ui';
@@ -181,6 +178,9 @@ const DayTimeline = ({ open, visible, dateKey, blocks, existingBlocks, activeId,
     const now = new Date();
     const nowMinutes = now.getHours() * 60 + now.getMinutes();
     const firstDraftStart = items.find((item) => item.source === 'draft')?.start;
+    const activeDraft = items.find((item) => item.source === 'draft' && item.block.id === activeId);
+    const activeStart = activeDraft?.start;
+    const activeEnd = activeDraft?.end;
 
     useEffect(() => {
         if (!open) return undefined;
@@ -189,7 +189,7 @@ const DayTimeline = ({ open, visible, dateKey, blocks, existingBlocks, activeId,
             const scroller = scrollRef.current;
             const grid = gridRef.current;
             if (!scroller || !grid) return;
-            const focusMinutes = firstDraftStart ?? (isToday ? nowMinutes : 8 * 60);
+            const focusMinutes = activeStart ?? firstDraftStart ?? (isToday ? nowMinutes : 8 * 60);
             const offset = ((focusMinutes - rangeStart) / rangeMinutes) * grid.offsetHeight;
             scroller.scrollTop = Math.max(0, offset - 64);
         });
@@ -199,10 +199,15 @@ const DayTimeline = ({ open, visible, dateKey, blocks, existingBlocks, activeId,
     }, [open, dateKey, visible]);
 
     useEffect(() => {
-        if (!activeId) return;
-        scrollRef.current?.querySelector('.craft-timeline__event.is-active')
-            ?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    }, [activeId]);
+        const scroller = scrollRef.current;
+        const activeBlock = scroller?.querySelector('.craft-timeline__event.is-active');
+        if (!activeId || !activeBlock || !scroller.clientHeight) return;
+        const viewport = scroller.getBoundingClientRect();
+        const block = activeBlock.getBoundingClientRect();
+        if (block.top < viewport.top || block.bottom > viewport.bottom) {
+            scroller.scrollTop += block.top - viewport.top - 24;
+        }
+    }, [activeId, activeStart, activeEnd]);
 
     const createFromPointer = (event) => {
         if (event.target.closest('.craft-timeline__event')) return;
@@ -279,19 +284,34 @@ const DayTimeline = ({ open, visible, dateKey, blocks, existingBlocks, activeId,
 };
 
 const DurationStepper = ({ value, max, onChange }) => {
-    const minutes = Number(value) || 0;
-    const step = (direction) => {
-        const snapped = direction > 0
-            ? Math.floor(minutes / 15) * 15 + 15
-            : Math.ceil(minutes / 15) * 15 - 15;
-        onChange(Math.max(15, Math.min(max, snapped)));
+    const [draft, setDraft] = useState(null);
+    const minutes = Number(value);
+    const step = (direction) => onChange(Math.max(1, Math.min(max, minutes + direction * 15)));
+
+    const editMinutes = (event) => {
+        const text = event.target.value;
+        if (!/^\d{0,4}$/.test(text)) return;
+        setDraft(text);
+        if (Number(text) > 0) onChange(Math.min(max, Number(text)));
     };
+
     return (
         <div className="craft-stepper">
-            <button type="button" onClick={() => step(-1)} disabled={minutes <= 15} aria-label="Shorter by 15 minutes">
+            <button type="button" onClick={() => step(-1)} disabled={minutes <= 1} aria-label="Shorter by 15 minutes">
                 <Minus size={16} strokeWidth={2.4} aria-hidden="true" />
             </button>
-            <output aria-live="polite">{formatDuration(minutes)}</output>
+            <input
+                type="text"
+                inputMode="numeric"
+                aria-label="Duration in minutes"
+                value={draft ?? minutes}
+                onFocus={(event) => event.target.select()}
+                onChange={editMinutes}
+                onBlur={() => setDraft(null)}
+                onKeyDown={(event) => {
+                    if (event.key === 'Enter') event.currentTarget.blur();
+                }}
+            />
             <button type="button" onClick={() => step(1)} disabled={minutes >= max} aria-label="Longer by 15 minutes">
                 <Plus size={16} strokeWidth={2.4} aria-hidden="true" />
             </button>
@@ -311,43 +331,54 @@ const BlockCard = ({ block, open, conflict, autoFocus, onToggle, onChange, onRem
 
     return (
         <li className={`craft-block${open ? ' is-open' : ''}`} data-block-id={block.id} style={{ '--craft-color': scheduleEnergyColor(block.color) }}>
-            <button type="button" className="craft-block__summary" onClick={onToggle} aria-expanded={open}>
-                <span className={`craft-block__swatch${isShell ? ' is-shell' : ''} ${schedulePriorityClass(priority)}`.trim()} aria-hidden="true" />
-                <span className="craft-block__text">
-                    <strong className={title ? '' : 'is-placeholder'}>{title || 'Untitled block'}</strong>
-                    <span>
-                        {span ? `${formatClock(span.start)} – ${formatClock(span.end)} · ${formatDuration(span.end - span.start)}` : 'Set a time'}
-                        {isShell && ' · Flexible'}
-                        {priority !== DEFAULT_SCHEDULE_PRIORITY && ` · ${schedulePriorityLabel(priority)}`}
+            {open ? (
+                <div className="craft-block__heading">
+                    <div className="craft-block__text">
+                        <input
+                            value={block.title}
+                            onChange={(event) => onChange({ title: event.target.value })}
+                            placeholder={isShell ? 'Flexible block name' : 'Block title'}
+                            aria-label="Block title"
+                            autoFocus={autoFocus}
+                        />
+                        {conflict && <span className="craft-block__conflict">Overlaps {conflict}</span>}
+                    </div>
+                    <button type="button" onClick={onToggle} aria-label="Collapse block" aria-expanded="true">
+                        <ChevronDown className="craft-block__chevron" size={18} aria-hidden="true" />
+                    </button>
+                </div>
+            ) : (
+                <button type="button" className="craft-block__summary" onClick={onToggle} aria-expanded="false">
+                    <span className={`craft-block__swatch${isShell ? ' is-shell' : ''} ${schedulePriorityClass(priority)}`.trim()} aria-hidden="true" />
+                    <span className="craft-block__text">
+                        <strong className={title ? '' : 'is-placeholder'}>{title || 'Untitled block'}</strong>
+                        <span>
+                            {span ? `${formatClock(span.start)} – ${formatClock(span.end)} · ${formatDuration(span.end - span.start)}` : 'Set a time'}
+                            {isShell && ' · Flexible'}
+                            {priority !== DEFAULT_SCHEDULE_PRIORITY && ` · ${schedulePriorityLabel(priority)}`}
+                        </span>
+                        {conflict && <span className="craft-block__conflict">Overlaps {conflict}</span>}
                     </span>
-                    {conflict && <span className="craft-block__conflict">Overlaps {conflict}</span>}
-                </span>
-                <ChevronDown className="craft-block__chevron" size={18} aria-hidden="true" />
-            </button>
+                    <ChevronDown className="craft-block__chevron" size={18} aria-hidden="true" />
+                </button>
+            )}
 
             {open && (
                 <div className="craft-block__editor">
-                    <div className="form-group">
-                        <label className="form-field">
-                            <input
-                                value={block.title}
-                                onChange={(event) => onChange({ title: event.target.value })}
-                                placeholder={isShell ? 'Flexible block name' : 'Title'}
-                                aria-label="Block title"
-                                autoFocus={autoFocus}
-                            />
-                        </label>
-                        <label className="form-field form-field--value">
-                            <span className="form-field__label">Starts</span>
-                            <input type="time" value={block.startTime} onChange={(event) => onChange({ startTime: event.target.value })} />
-                        </label>
-                        <div className="form-field">
-                            <span className="form-field__label">Duration</span>
-                            <DurationStepper
-                                value={block.duration}
-                                max={Math.max(15, 1440 - start)}
-                                onChange={(duration) => onChange({ duration })}
-                            />
+                    <div className="form-group craft-block__fields">
+                        <div className="craft-block__timing">
+                            <label className="form-field">
+                                <span className="form-field__label">Start time</span>
+                                <input type="time" value={block.startTime} onChange={(event) => onChange({ startTime: event.target.value })} />
+                            </label>
+                            <div className="form-field">
+                                <span className="form-field__label">Duration (min)</span>
+                                <DurationStepper
+                                    value={block.duration}
+                                    max={1440 - start}
+                                    onChange={(duration) => onChange({ duration })}
+                                />
+                            </div>
                         </div>
                         <SchedulePriorityField value={priority} onChange={(next) => onChange({ priority: next })} />
                         <div className="form-field form-field--priority">
@@ -417,11 +448,9 @@ const BlockCard = ({ block, open, conflict, autoFocus, onToggle, onChange, onRem
                             <p className="form-note">Smaller activities that happen within this time.</p>
                         </>
                     )}
-                    <div className="form-group">
-                        <button type="button" className="form-field form-option form-option--destructive" onClick={onRemove}>
-                            Delete block
-                        </button>
-                    </div>
+                    <button type="button" className="craft-block__delete" onClick={onRemove}>
+                        <Trash2 size={14} aria-hidden="true" /> Delete block
+                    </button>
                 </div>
             )}
         </li>
@@ -442,11 +471,9 @@ const MagicDayCraftEditor = ({
     const { selectedAIProvider, localThinkingEnabled } = useChatContext();
     const [dateKey, setDateKey] = useState(() => toLocalDateKey(initialDate));
     const [blocks, setBlocks] = useState(() => sanitizeMagicTemplateBlocks(initialBlocks));
-    const [source, setSource] = useState(initialAssistantPrompt ? 'assistant' : null);
     const [pane, setPane] = useState('blocks');
     const [expandedId, setExpandedId] = useState(null);
     const [focusId, setFocusId] = useState(null);
-    const [copyDate, setCopyDate] = useState(() => toLocalDateKey(initialDate));
     const [assistantInput, setAssistantInput] = useState(initialAssistantPrompt);
     const [assistantMessage, setAssistantMessage] = useState(null);
     const [assistantBusy, setAssistantBusy] = useState(false);
@@ -459,9 +486,7 @@ const MagicDayCraftEditor = ({
             ? initialDate
             : toLocalDateKey(initialDate || new Date());
         setDateKey(nextDate);
-        setCopyDate(shiftDateKey(nextDate, -7));
         setBlocks(sanitizeMagicTemplateBlocks(initialBlocks));
-        setSource(initialAssistantPrompt ? 'assistant' : null);
         setPane('blocks');
         setExpandedId(null);
         setFocusId(null);
@@ -471,7 +496,6 @@ const MagicDayCraftEditor = ({
     }, [initialAssistantPrompt, initialBlocks, initialDate, open]);
 
     const validBlocks = useMemo(() => sanitizeMagicTemplateBlocks(blocks), [blocks]);
-    const blocksForDate = (key) => occurrencesToMagicTemplateBlocks(getScheduleItemsForDate(events, dateFromKey(key)));
     const existingBlocks = useMemo(() => occurrencesToMagicTemplateBlocks(
         getScheduleItemsForDate(events, dateFromKey(dateKey))
     ), [events, dateKey]);
@@ -576,19 +600,6 @@ const MagicDayCraftEditor = ({
         setExpandedId(null);
     };
 
-    const applyTemplate = (template) => {
-        if (replaceDraft(template.blocks, `template “${template.name}”`)) setSource(null);
-    };
-
-    const copyFrom = (key) => {
-        const sourceBlocks = blocksForDate(key);
-        if (!sourceBlocks.length) {
-            toast(`Nothing is scheduled on ${formatDate(key)}.`, { tone: 'error' });
-            return;
-        }
-        if (replaceDraft(sourceBlocks, `the day of ${formatDate(key)}`)) setSource(null);
-    };
-
     const openDatePicker = () => {
         const input = datePickerRef.current;
         if (!input) return;
@@ -650,18 +661,6 @@ const MagicDayCraftEditor = ({
         onPreview?.({ dateKey, blocks: validBlocks });
     };
 
-    const copyOptions = [
-        { id: 'yesterday', label: 'Yesterday', key: shiftDateKey(dateKey, -1) },
-        { id: 'last-week', label: `Last ${formatDate(dateKey, { weekday: 'long' })}`, key: shiftDateKey(dateKey, -7) }
-    ].map((option) => ({ ...option, count: blocksForDate(option.key).length }));
-    const copyDateCount = blocksForDate(copyDate).length;
-
-    const sources = [
-        { id: 'template', label: 'Template', icon: FileText },
-        { id: 'copy', label: 'Another day', icon: Copy },
-        { id: 'assistant', label: 'Assistant', icon: Sparkles }
-    ];
-
     const summary = hasDraft
         ? `${validBlocks.length} block${validBlocks.length === 1 ? '' : 's'} · ${formatDuration(totalMinutes)}`
         : 'Nothing planned yet';
@@ -688,12 +687,7 @@ const MagicDayCraftEditor = ({
                     <div className="craft-date__top">
                         <div className="craft-date__title">
                             <strong>{formatDate(dateKey)}</strong>
-                            <span>
-                                {dateKey === todayKey ? 'Today · ' : ''}
-                                {existingBlocks.length
-                                    ? `${existingBlocks.length} already scheduled`
-                                    : 'One-time plan'}
-                            </span>
+                            {existingBlocks.length > 0 && <span>{existingBlocks.length} already scheduled</span>}
                         </div>
                         <div className="craft-date__nav">
                             <button type="button" onClick={() => setDateKey(shiftDateKey(dateKey, -7))} aria-label="Previous week">
@@ -763,82 +757,7 @@ const MagicDayCraftEditor = ({
                     </section>
 
                     <section className="craft-layout__blocks" aria-label="Blocks">
-                        <div className="craft-sources">
-                            <span className="craft-sources__label">Start from</span>
-                            <div className="craft-sources__chips">
-                                {sources.map((item) => {
-                                    const Icon = item.icon;
-                                    return (
-                                        <button
-                                            key={item.id}
-                                            type="button"
-                                            className={`craft-chip${source === item.id ? ' is-selected' : ''}`}
-                                            aria-expanded={source === item.id}
-                                            onClick={() => setSource((current) => current === item.id ? null : item.id)}
-                                        >
-                                            <Icon size={15} aria-hidden="true" /> {item.label}
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                        </div>
-
-                        {source === 'template' && (
-                            <div className="craft-panel">
-                                {templates.length ? (
-                                    <div className="form-group">
-                                        {templates.map((template) => (
-                                            <button key={template.id} type="button" className="form-field form-option" onClick={() => applyTemplate(template)}>
-                                                <span className="form-goal">{template.name}</span>
-                                                <span className="form-option__detail">
-                                                    {template.blocks?.length || 0} block{template.blocks?.length === 1 ? '' : 's'}
-                                                </span>
-                                            </button>
-                                        ))}
-                                    </div>
-                                ) : (
-                                    <p className="craft-panel__empty">No saved templates yet. Save one from Plan with New Template.</p>
-                                )}
-                            </div>
-                        )}
-
-                        {source === 'copy' && (
-                            <div className="craft-panel">
-                                <div className="form-group">
-                                    {copyOptions.map((option) => (
-                                        <button
-                                            key={option.id}
-                                            type="button"
-                                            className="form-field form-option"
-                                            disabled={!option.count}
-                                            onClick={() => copyFrom(option.key)}
-                                        >
-                                            <span className="form-goal">
-                                                {option.label}
-                                                <small>{formatDate(option.key, { month: 'short', day: 'numeric' })}</small>
-                                            </span>
-                                            <span className="form-option__detail">
-                                                {option.count ? `${option.count} block${option.count === 1 ? '' : 's'}` : 'Empty'}
-                                            </span>
-                                        </button>
-                                    ))}
-                                    <div className="form-field form-field--value">
-                                        <span className="form-field__label">Other day</span>
-                                        <input type="date" value={copyDate} onChange={(event) => setCopyDate(event.target.value)} aria-label="Day to copy" />
-                                        <button
-                                            type="button"
-                                            className="craft-panel__inline"
-                                            disabled={!copyDateCount}
-                                            onClick={() => copyFrom(copyDate)}
-                                        >
-                                            Copy
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-                        )}
-
-                        {source === 'assistant' && (
+                        {initialAssistantPrompt && (
                             <div className="craft-panel">
                                 <div className="craft-composer">
                                     <textarea
@@ -895,8 +814,7 @@ const MagicDayCraftEditor = ({
                             </ul>
                         ) : (
                             <div className="craft-empty">
-                                <strong>Shape your day</strong>
-                                <span>Add blocks one by one, or start from a template, another day, or the assistant.</span>
+                                <strong>No draft blocks yet</strong>
                             </div>
                         )}
 
