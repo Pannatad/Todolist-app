@@ -147,6 +147,7 @@ const MagicSchedule = ({
     const [repeatEndDate, setRepeatEndDate] = useState('');
     const [review, setReview] = useState(null);
     const [futureUpdateReview, setFutureUpdateReview] = useState(null);
+    const [showTemplates, setShowTemplates] = useState(false);
     const [showApplyOptions, setShowApplyOptions] = useState(false);
     const [showAddMenu, setShowAddMenu] = useState(false);
     const [deletingTemplateId, setDeletingTemplateId] = useState(null);
@@ -983,12 +984,22 @@ const MagicSchedule = ({
                 variant="plain"
                 label="Day options"
                 disabled={transactions.isRunning}
-                items={[{
-                    label: `Clear ${selectedDate.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}`,
-                    icon: Trash2,
-                    destructive: true,
-                    onSelect: clearSelectedDay
-                }]}
+                items={[
+                    templates.length > 0 && {
+                        label: showTemplates ? 'Hide Templates' : 'Show Templates',
+                        icon: LayoutTemplate,
+                        onSelect: () => {
+                            setShowTemplates((visible) => !visible);
+                            setShowApplyOptions(false);
+                        }
+                    },
+                    {
+                        label: `Clear ${selectedDate.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}`,
+                        icon: Trash2,
+                        destructive: true,
+                        onSelect: clearSelectedDay
+                    }
+                ].filter(Boolean)}
             />
             <div className="magic-add-menu-wrap" ref={addMenuRef}>
                 <BarButton
@@ -1022,7 +1033,7 @@ const MagicSchedule = ({
             )}
             <input ref={fileInputRef} type="file" accept="image/*" capture="environment" onChange={handleImageImport} hidden />
 
-            {templates.length > 0 && (
+            {showTemplates && templates.length > 0 && (
                 <section className="magic-templates" aria-label="Schedule templates">
                     <div className="ui-section-title magic-templates__title">
                         <h2>Templates</h2>
