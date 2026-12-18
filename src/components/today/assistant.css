@@ -1,20 +1,69 @@
-.today-assistant, .today-assistant fieldset {
-  display: grid;
+.assistant-chat .ui-sheet__surface { height: min(86dvh, 46rem); }
+.assistant-chat .ui-sheet__body { display: flex; overflow: hidden; padding-bottom: max(.5rem, env(safe-area-inset-bottom)); }
+.today-assistant {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
-  gap: .8rem;
+  width: 100%;
   color: var(--color-ink);
 }
-.today-assistant fieldset { padding: 0; border: 0; margin: 0; }
-.today-assistant p { font-size: var(--text-sm); color: var(--color-muted); margin: .4rem .85rem; white-space: pre-wrap; overflow-wrap: anywhere; }
-.today-assistant .form-field { padding-right: .4rem; min-height: 3.5rem; }
+.today-assistant > small { padding: .6rem; color: var(--color-muted); }
+.assistant-thread {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: .65rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-block: 1rem;
+}
+.assistant-thread > * { flex: none; }
+.assistant-bubble {
+  align-self: flex-start;
+  max-width: 88%;
+  padding: .7rem 1rem;
+  border-radius: 1.25rem 1.25rem 1.25rem .3rem;
+  background: var(--color-fill);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+.assistant-bubble.user {
+  align-self: flex-end;
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+  border-radius: 1.25rem 1.25rem .3rem 1.25rem;
+}
+.assistant-starters, .assistant-shortcuts { display: flex; flex-wrap: wrap; gap: .45rem; }
+.assistant-starters { align-items: start; flex-direction: column; }
+.assistant-starters button, .assistant-shortcuts button {
+  display: flex;
+  gap: .35rem;
+  align-items: center;
+  padding: .5rem .8rem;
+  border: 1px solid var(--color-rule-2);
+  border-radius: 2rem;
+  font-size: var(--text-sm);
+}
+.assistant-shortcuts { flex-wrap: nowrap; overflow: auto; scrollbar-width: none; }
+.assistant-shortcuts button { flex: none; padding-inline: .65rem; }
+.assistant-starters button:hover, .assistant-shortcuts button:hover { background: var(--color-fill); }
+.assistant-snapshot { padding: .6rem; border: 1px solid var(--color-rule); border-radius: 1rem; }
+.assistant-snapshot .today-text-button { padding-inline: .5rem; }
+.assistant-composer { padding-top: .65rem; border-top: 1px solid var(--color-rule); }
+.assistant-composer .form-field { background: var(--color-fill); margin-top: .6rem; border-radius: 2rem; padding-right: .4rem; }
+.assistant-date { position: relative; margin: .35rem auto 0; width: fit-content; min-height: 1.7rem; font-size: var(--text-xs); color: var(--color-muted); }
+.assistant-date input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+.assistant-date input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+.assistant-date:focus-within { outline: 2px solid var(--color-focus); }
 .today-assistant .bar-button:disabled { opacity: .5; }
 .today-assistant .today-text-button, .assistant-date, .assistant-row {
   display: flex;
   align-items: center;
   gap: .5rem;
 }
-.assistant-date { justify-content: space-between; }
-.assistant-date input { background: transparent; color: var(--color-accent); }
 .assistant-row { width: 100%; text-align: left; min-height: 3.4rem; padding: .65rem .9rem; }
 .assistant-row + .assistant-row { border-top: 1px solid var(--color-rule); }
 .assistant-row > span, .assistant-row > button:nth-child(2) { flex: 1; padding-inline: .6rem; text-align: left; overflow-wrap: anywhere; }

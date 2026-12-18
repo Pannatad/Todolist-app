@@ -54,3 +54,20 @@ test('AI can propose only reviewed changes to records in the snapshot', () => {
   assert.equal(run(input, { reply }).minutes, undefined);
   assert.equal(run(input, { reply: '{"action":"delete","kind":"event","id":1}' }).action, undefined);
 });
+
+test('chat replies support conversation without forcing a schedule card', () => {
+  assert.equal(run('Hello').view, undefined);
+  const previous = [{ role: 'user', text: 'I need time for the lab' }];
+  const request = run('What would you recommend?', { previous });
+  assert.match(request.prompt, /I need time for the lab/);
+  assert.deepEqual(run('What would you recommend?', {
+    reply: '{"action":"show","kind":"chat","message":"How long do you need?"}',
+  }), { day: '2026-12-31', message: 'How long do you need?' });
+});
+
+test('date follow-ups reuse read context and never repeat a mutation', () => {
+  const follow = (view, text) => run('What about tomorrow?', { previous: [{ role: 'assistant', text, view }] });
+  assert.equal(follow('priorities', 'Your priorities').view, 'priorities');
+  assert.match(follow('schedule', 'Open between 09:00 and 21:00').message, /Open between/);
+  assert.deepEqual(follow('schedule', 'Deleted Gym.'), { day: '2027-01-01', view: 'schedule', message: '' });
+});
