@@ -13,7 +13,7 @@ struct OverviewProvider: TimelineProvider {
             .init(start: Calendar.current.startOfDay(for: now), events: [
                 .init(title: "Design review", start: now.addingTimeInterval(1800), end: now.addingTimeInterval(3600)),
                 .init(title: "Gym", start: now.addingTimeInterval(7200), end: now.addingTimeInterval(10800))
-            ])
+            ], priority: "Finish project brief", priorityToken: "preview")
         ], tasks: ["Submit report", "Book tickets", "Read chapter 3"].map {
             .init(id: $0, title: $0, due: nil)
         }))
@@ -123,6 +123,8 @@ struct DaybookWidgets: WidgetBundle {
         DailyOverview()
         CountdownWidget()
         UpNextWidget()
+        SchedulePriorityWidget()
+        DayLiveActivity()
     }
 }
 

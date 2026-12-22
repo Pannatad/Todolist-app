@@ -233,3 +233,34 @@ extension PlannerCloud {
         return try JSONDecoder().decode([CloudRecord].self, from: data)
     }
 }
+
+extension PlannerCloud {
+    func dayPlans(session: PlannerSession) async throws -> [DesktopPlan] {
+        let since = Calendar.current.date(byAdding: .day, value: -60, to: .now) ?? .now
+        let data = try await request("rest/v1/day_plans", query: [
+            owner(session), .init(name: "select", value: "day,top_tasks,updated_at"),
+            .init(name: "day", value: "gte." + CloudDate.dayKey(since, timeZone: .current)),
+            .init(name: "order", value: "day.asc")
+        ], session: session)
+        return try DesktopPlan.decode(data)
+    }
+
+    func savePriority(_ priority: DayPriority?, rank: Int, day: String,
+                      original: DesktopPlan?, session: PlannerSession) async throws -> DesktopPlan {
+        var body: DesktopPlan.Row = ["top_tasks": DesktopPlan.editing(original, rank: rank, value: priority)]
+        var query = [URLQueryItem]()
+        if let original {
+            // Compare-and-swap prevents an older phone snapshot overwriting desktop edits.
+            query = [owner(session), .init(name: "day", value: "eq." + day),
+                     .init(name: "updated_at", value: "eq." + original.version.replacingOccurrences(of: "+00:00", with: "Z"))]
+        } else {
+            body["user_id"] = session.user.id.uuidString
+            body["day"] = day
+        }
+        let data = try await request("rest/v1/day_plans", query: query,
+                                     method: original == nil ? "POST" : "PATCH", session: session,
+                                     body: try JSONSerialization.data(withJSONObject: body), returningRows: true)
+        guard let updated = try DesktopPlan.decode(data).first else { throw PlannerSyncError.missingRecord }
+        return updated
+    }
+}

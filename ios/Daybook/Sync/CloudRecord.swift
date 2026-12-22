@@ -11,6 +11,7 @@ struct CloudRecord: Decodable {
     let color: String?
     let status: String?
     let completedAt: String?
+    let completed: Bool?
     let archived: Bool?
     let recurrence: EventRecurrence?
     let category: String?
@@ -57,6 +58,7 @@ struct CloudRecord: Decodable {
         duration = try row.decodeIfPresent(Int.self, forKey: .duration)
         color = try row.decodeIfPresent(String.self, forKey: .color)
         status = try row.decodeIfPresent(String.self, forKey: .status)
+        completed = try? row.decode(Bool.self, forKey: .completed)
         completedAt = try row.decodeIfPresent(String.self, forKey: .completedAt)
         archived = try row.decodeIfPresent(Bool.self, forKey: .archived)
         category = try row.decodeIfPresent(String.self, forKey: .subject) ?? row.decodeIfPresent(String.self, forKey: .category)
@@ -81,7 +83,7 @@ struct CloudRecord: Decodable {
             let due = deadline.flatMap { CloudDate.parse($0) }
             return PlannerEntry(id: id, kind: .task, title: title, detail: description ?? "",
                                 start: due ?? .distantFuture, end: due ?? .distantFuture, hasDueDate: due != nil,
-                                isComplete: status == "harvested" || status == "completed" || status == "done" || completedAt != nil,
+                                isComplete: completed == true || status == "harvested" || status == "completed" || status == "done" || completedAt != nil,
                                 category: category, estimate: estimate, subtasks: steps, sessions: sessions, created: created)
         }
         guard let start = startTime.flatMap({ CloudDate.parse($0) }) else { return nil }

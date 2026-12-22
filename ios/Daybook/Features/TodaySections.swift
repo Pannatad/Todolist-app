@@ -17,7 +17,7 @@ struct TodayChecklist: View {
 
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
-                SectionTitle(title: "To do")
+                SectionTitle(title: Calendar.current.isDateInToday(day) ? "Needs attention" : "To do")
                 Spacer(minLength: 0)
                 if !tasks.isEmpty {
                     ProgressView(value: Double(completed.count), total: Double(tasks.count))
@@ -65,7 +65,7 @@ struct TodayChecklist: View {
         VStack(spacing: 0) {
             ForEach(entries) { task in
                 Divider()
-                TaskRow(task: task, showDate: task.start < day, showDetail: false, toggle: {
+                TaskRow(task: task, showDate: !Calendar.current.isDate(task.start, inSameDayAs: day), showDetail: false, toggle: {
                     withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.18)) {
                         toggle(task.id)
                     }

@@ -70,15 +70,14 @@ struct TodayView: View {
     }
 
     private func plan(for day: Date, isToday: Bool) -> some View {
-        let tasks = store.tasks.filter { task in
+        let tasks = isToday && store.account != nil ? store.attentionTasks(on: day) : store.tasks.filter { task in
             guard task.hasDueDate else { return false }
-            return calendar.isDate(task.start, inSameDayAs: day)
-                || (isToday && !task.isComplete && task.start < day)
+            return calendar.isDate(task.start, inSameDayAs: day) || (isToday && !task.isComplete && task.start < day)
         }
 
         return VStack(alignment: .leading, spacing: 24) {
             TodayPriorities(priorities: store.priorities(on: day), day: day,
-                            candidates: tasks.filter { calendar.isDate($0.start, inSameDayAs: day) }
+                            candidates: store.tasks.filter { $0.hasDueDate && calendar.isDate($0.start, inSameDayAs: day) }
                                 + store.events(on: day, calendar: calendar)) { rank, priority in
                 store.setPriority(priority, at: rank, on: day)
             }
@@ -171,6 +170,7 @@ struct TodayView: View {
             }
             TodayBanner(day: date, now: now, store: store)
                 .id(calendar.startOfDay(for: date))
+            if isToday { DayActivityControl(store: store) }
         }
     }
 

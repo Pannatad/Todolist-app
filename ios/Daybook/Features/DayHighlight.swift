@@ -23,8 +23,8 @@ struct DayHighlight {
             return a.start < b.start
         }
         let relevant = events.filter { !today || $0.end > now }
-        if let event = relevant.min(by: preferred) {
-            label = today && event.start <= now ? "Happening now" : "On the schedule"
+        if let event = relevant.first {
+            label = today && event.start <= now ? "Now" : "Up next"
             title = event.title
             detail = event.timeRange
         } else if let task = due.min(by: preferred) {

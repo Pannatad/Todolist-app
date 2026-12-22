@@ -41,6 +41,7 @@ export const DayPlanProvider = ({ children }) => {
     const repoRef = useRef(repo);
     const pending = useRef(new Map());
     const timers = useRef(new Map());
+    const saving = useRef(0);
 
     useEffect(() => { plansRef.current = plans; }, [plans]);
     useEffect(() => { repoRef.current = repo; }, [repo]);
@@ -78,6 +79,7 @@ export const DayPlanProvider = ({ children }) => {
         const plan = pending.current.get(day);
         if (!plan) return;
         pending.current.delete(day);
+        saving.current += 1;
         try {
             await repoRef.current.save(plan);
         } catch (error) {
@@ -88,8 +90,42 @@ export const DayPlanProvider = ({ children }) => {
             }
             console.error('Failed to save day plan:', error);
             toast('Could not save your plan. Check your connection.', { tone: 'error' });
+        } finally {
+            saving.current -= 1;
         }
     }, [userId]);
+
+    // Reconcile check-offs from Daybook without replacing edits in progress.
+    useEffect(() => {
+        if (useLocal) return undefined;
+        let cancelled = false;
+        let loading = false;
+        const refresh = async () => {
+            if (document.hidden || loading || pending.current.size || saving.current) return;
+            const before = plansRef.current;
+            loading = true;
+            try {
+                const rows = await repo.list({ since: sinceKey() });
+                if (cancelled || plansRef.current !== before || pending.current.size || saving.current) return;
+                const next = new Map(rows.map(normalizeDayPlan).map(plan => [plan.day, plan]));
+                if (next.size === before.size && [...next].every(([day, plan]) =>
+                    JSON.stringify(plan) === JSON.stringify(before.get(day)))) return;
+                plansRef.current = next;
+                setPlans(next);
+            } catch (error) {
+                console.warn('Could not refresh day plans.', error);
+            } finally {
+                loading = false;
+            }
+        };
+        const timer = window.setInterval(refresh, 30000);
+        window.addEventListener('focus', refresh);
+        return () => {
+            cancelled = true;
+            window.clearInterval(timer);
+            window.removeEventListener('focus', refresh);
+        };
+    }, [repo, useLocal]);
 
     // Write anything still waiting when the tab hides or the app unmounts.
     useEffect(() => {

@@ -12,7 +12,7 @@ struct TodayPriorities: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            SectionTitle(title: "Priorities")
+            SectionTitle(title: "Top 3 priorities")
 
             goal(1)
                 .padding(14)

@@ -52,9 +52,12 @@ struct PlannerEntry: Identifiable, Codable {
     }
 }
 
-struct DayPriority: Codable {
+struct DayPriority: Codable, Equatable {
+    var revision: UUID?
     var title: String
     var isComplete = false
+    var taskID: String?
+    var version: String?
 }
 
 @MainActor
@@ -66,6 +69,7 @@ final class PlannerStore: ObservableObject {
     private let cloud: PlannerCloud?
     private let sessionStorage: PlannerSessionStorage?
     private var session: PlannerSession?
+    private var desktopPlans: [String: DesktopPlan] = [:]
     private var guestEntries: [PlannerEntry] = []
     private var cloudIDs: [EntryKind: [String: UUID]] = [:]
     private var remoteIDs: [UUID: String] = [:]
@@ -117,23 +121,87 @@ final class PlannerStore: ObservableObject {
     }
 
     func priorities(on date: Date) -> [Int: DayPriority] {
-        dailyPriorities[priorityDateKey(date)] ?? [:]
+        let key = priorityDateKey(date)
+        guard account != nil, lastSynced != nil else { return dailyPriorities[key] ?? [:] }
+        var resolved = desktopPlans[key]?.priorities ?? [:]
+        for (rank, slot) in resolved {
+            guard let remote = slot.taskID, let id = cloudIDs[.task]?[remote],
+                  let task = entries.first(where: { $0.id == id }) else { continue }
+            resolved[rank]?.title = task.title
+            resolved[rank]?.isComplete = task.isComplete
+        }
+        return resolved
     }
 
     func setPriority(_ priority: DayPriority?, at rank: Int, on date: Date) {
         guard (1...3).contains(rank) else { return }
+        if let owner = account?.id {
+            let previous = priorities(on: date)[rank]
+            Task {
+                await saveDesktopPriority(priority, at: rank, on: date, owner: owner, previous: previous)
+            }
+            return
+        }
         let key = priorityDateKey(date)
         var slots = dailyPriorities[key] ?? [:]
         slots[rank] = priority
+        slots[rank]?.revision = UUID()
         dailyPriorities[key] = slots.isEmpty ? nil : slots
         if let data = try? JSONEncoder().encode(dailyPriorities) {
             defaults.set(data, forKey: priorityStorageKey)
         }
+        publishOverview()
+    }
+
+    func saveDesktopPriority(_ priority: DayPriority?, at rank: Int, on date: Date,
+                             owner: UUID, previous: DayPriority?) async {
+        for _ in 0..<80 {
+            if !isWorking { break }
+            do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
+        }
+        guard account?.id == owner, !isWorking else { return }
+        if lastSynced == nil { await refresh() }
+        guard account?.id == owner, lastSynced != nil else { return }
+        guard priorities(on: date)[rank] == previous else {
+            syncError = "Your priorities changed on another device. Check the updated list and try again."
+            return
+        }
+        let key = priorityDateKey(date)
+        let original = desktopPlans[key]
+        if let remote = previous?.taskID, let priority,
+           let id = cloudIDs[.task]?[remote], let task = entries.first(where: { $0.id == id }) {
+            var changed = task
+            changed.title = priority.title
+            changed.isComplete = priority.isComplete
+            _ = await save(changed, original: task, accountID: owner)
+            return
+        }
+        await performSync { cloud in
+            let plan = try await self.withSession(cloud) { session in
+                try await cloud.savePriority(priority, rank: rank, day: key, original: original, session: session)
+            }
+            self.desktopPlans[key] = plan
+        }
     }
 
     private func priorityDateKey(_ date: Date) -> String {
+        if account != nil { return CloudDate.dayKey(date, timeZone: .current) }
         let parts = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: date)
         return "\(parts.year ?? 0)-\(parts.month ?? 0)-\(parts.day ?? 0)"
+    }
+
+    // Keep a separate cache for cold-start intents. The older device-only
+    // priorities stay intact and are never uploaded over the desktop plan.
+    func cacheDesktopPriorities() {
+        guard account != nil, lastSynced != nil else { return }
+        var cache = [String: [Int: DayPriority]]()
+        for key in desktopPlans.keys {
+            guard let date = CloudDate.parse(key) else { continue }
+            cache[key] = priorities(on: date)
+        }
+        guard cache != dailyPriorities else { return }
+        dailyPriorities = cache
+        if let data = try? JSONEncoder().encode(cache) { defaults.set(data, forKey: priorityStorageKey) }
     }
 
     var tasks: [PlannerEntry] {
@@ -142,6 +210,23 @@ final class PlannerStore: ObservableObject {
             if $0.start != $1.start { return $0.start < $1.start }
             return $0.id.uuidString < $1.id.uuidString
         }
+    }
+
+    // Desktop Today shows the first three unpinned tasks by local due day,
+    // then creation time. Undated tasks come before dates beyond tomorrow.
+    func attentionTasks(on date: Date, calendar: Calendar = .current) -> [PlannerEntry] {
+        let pinned = Set(priorities(on: date).values.compactMap(\.taskID))
+        let day = calendar.startOfDay(for: date)
+        let afterTomorrow = calendar.date(byAdding: .day, value: 2, to: day) ?? day
+        func rank(_ task: PlannerEntry) -> (Int, Date, Date) {
+            let group = !task.hasDueDate ? 1 : task.start < afterTomorrow ? 0 : 2
+            let due = task.hasDueDate ? calendar.startOfDay(for: task.start) : .distantFuture
+            return (group, due, task.created ?? .distantPast)
+        }
+        let unpinned = tasks.filter { !pinned.contains(identifier(for: $0)) }
+        let open = unpinned.filter { !$0.isComplete }.sorted { rank($0) < rank($1) }
+        let done = unpinned.filter { $0.isComplete && $0.hasDueDate && calendar.isDate($0.start, inSameDayAs: date) }
+        return Array(open.prefix(3)) + done
     }
 
     func events(on date: Date, calendar: Calendar = .autoupdatingCurrent) -> [PlannerEntry] {
@@ -249,10 +334,11 @@ final class PlannerStore: ObservableObject {
     }
 
     private func fetchEntries(_ cloud: PlannerCloud) async throws {
-        let (tasks, events) = try await withSession(cloud) { session in
+        let (tasks, events, days) = try await withSession(cloud) { session in
             async let tasks = cloud.list(.task, session: session)
             async let events = cloud.list(.event, session: session)
-            return try await (tasks, events)
+            async let days = cloud.dayPlans(session: session)
+            return try await (tasks, events, days)
         }
 
         var newIDs: [EntryKind: [String: UUID]] = [:]
@@ -268,6 +354,7 @@ final class PlannerStore: ObservableObject {
                 newEntries.append(entry)
             }
         }
+        desktopPlans = Dictionary(uniqueKeysWithValues: days.map { ($0.day, $0) })
         cloudIDs = newIDs
         remoteIDs = newRemoteIDs
         entries = newEntries
@@ -338,6 +425,7 @@ final class PlannerStore: ObservableObject {
     private func showAccount(_ user: PlannerSession.User?) {
         lastApplication = nil
         priorSeries = []
+        desktopPlans = [:]
         account = user
         learning = []
         templates = []
@@ -352,7 +440,7 @@ final class PlannerStore: ObservableObject {
     }
 
     private var priorityStorageKey: String {
-        account.map { "\(Self.priorityKey).\($0.id.uuidString)" } ?? Self.priorityKey
+        account.map { "daybook.desktop.v1.\($0.id.uuidString)" } ?? Self.priorityKey
     }
 
     private func replace(_ entry: PlannerEntry) {
