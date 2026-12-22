@@ -159,9 +159,9 @@ const Links = () => {
 
   return (
     <>
-      <section className="uni-board-links" aria-labelledby="uni-board-links-title">
+      <section className="uni-links" aria-labelledby="uni-board-links-title">
         <SectionHeading id="uni-board-links-title" title="Links">
-          <button type="button" className="ui-text-button" onClick={openNewLink}>Add</button>
+          <button type="button" className="uni-link-button" onClick={openNewLink}>Add</button>
         </SectionHeading>
 
         {loadError && (
@@ -172,10 +172,10 @@ const Links = () => {
         )}
 
         {isLoading ? <div className="uni-board-skeleton-list" aria-label="Loading links">{[1, 2].map((row) => <span key={row} className="uni-board-skeleton-row" />)}</div> : links.length > 0 ? (
-          <div className="uni-board-link-grid">
+          <div className="uni-links__grid">
             {links.map((link) => (
-              <article key={link.id} className="uni-board-link-tile">
-                <a className="uni-board-link-tile__open" href={link.url} target="_blank" rel="noreferrer">
+              <article key={link.id} className="uni-link sun-raised">
+                <a className="uni-link__open" href={link.url} target="_blank" rel="noreferrer">
                   <strong>{link.title}</strong>
                   <span>{link.category || getLinkHostname(link.url)}</span>
                 </a>
@@ -191,7 +191,7 @@ const Links = () => {
             ))}
           </div>
         ) : (
-          <p className="ui-empty-card">Save the portals and pages you open most.</p>
+          <p className="uni-quiet">Save the portals and pages you open most.</p>
         )}
       </section>
 

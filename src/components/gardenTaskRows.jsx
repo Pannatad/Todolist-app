@@ -1,15 +1,11 @@
-import React, { useEffect, useRef, useState } from 'react';
 import { Reorder, useDragControls } from 'framer-motion';
-import { Check, ChevronDown, Flag, GripVertical, MessageCircle, MoreHorizontal, Play, Trash2, X } from 'lucide-react';
-import DeadlineCountdown from './DeadlineCountdown';
-import { deadlineCountdown } from '../utils/todayQueue';
+import { Check, ChevronDown, Flag, GripVertical, MessageCircle, Pencil, Play, Trash2, X } from 'lucide-react';
 import { RowMenu } from '../ui';
 import { getColorForSubject } from '../constants/subjects';
 import { getTaskChunkEstimate, normalizeTaskSubtasks } from '../utils/taskState';
-import { formatTaskDueAbsolute, formatTaskDueRelative, getTaskDueState } from './taskDueFormat';
+import { describeDue } from './taskDueFormat';
 
 const formatEstimate = (minutes) => {
-    if (!minutes) return 'No estimate';
     const hours = Math.floor(minutes / 60);
     const rest = minutes % 60;
     return hours ? `${hours}h${rest ? ` ${rest}m` : ''}` : `${rest}m`;
@@ -69,82 +65,63 @@ const ChunkReorderItem = ({ chunk, expandedChunkIds, newNestedDraft, onAddNested
     );
 };
 
-const formatDueTime = (value) => {
-    const due = value ? new Date(value) : null;
-    if (!due || Number.isNaN(due.getTime())) return null;
-    return due.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-};
-
 /**
- * One task as a Reminders-style row. `dueMode` picks how the deadline reads:
- * "date" (Nov 8 / Today, 2:00 PM), "relative" (2d left) or "time" (2:00 PM,
- * for rows already sitting under a day heading).
+ * One task: its check, title and details, and when it is due. The ring around
+ * the check fills with its steps, in the color of its category. See describeDue
+ * for what `dueMode` changes.
  */
-const TaskListRow = ({ task, now, pinned, onPin, isCompleted = false, isSelected = false, dueMode = 'date', onComplete, onDelete, onRequestAIHelp, onRestore, onSelect, onStartFocus }) => {
-    const [menuOpen, setMenuOpen] = useState(false);
-    const menuRef = useRef(null);
-    const color = getColorForSubject(task.subject);
-    const countdown = isCompleted ? null : deadlineCountdown(task.deadline, now);
-    const dueState = getTaskDueState(task.deadline, isCompleted, now);
-    const dueLabel = dueMode === 'time'
-        ? formatDueTime(task.deadline)
-        : dueMode === 'relative'
-            ? countdown?.overdue ? formatTaskDueRelative(task.deadline, now) : null
-            : formatTaskDueAbsolute(task.deadline, isCompleted || countdown?.overdue, now);
-    const subtasks = normalizeTaskSubtasks(task.subtasks);
-    const doneSubtasks = subtasks.filter((subtask) => subtask.completed).length;
+const TaskListRow = ({ task, now, pinned, onPin, isCompleted = false, dueMode = 'date', onComplete, onDelete, onRequestAIHelp, onRestore, onSelect, onStartFocus }) => {
+    const due = describeDue(task.deadline, { now, mode: dueMode, completed: isCompleted });
+    const steps = normalizeTaskSubtasks(task.subtasks);
+    const doneSteps = steps.filter((step) => step.completed).length;
     const estimate = getTaskChunkEstimate(task);
-    const checked = isCompleted;
+    const hasMeta = Boolean(task.subject) || steps.length > 0 || estimate > 0;
+    const showSteps = steps.length > 0 && !isCompleted;
 
-    useEffect(() => {
-        if (!menuOpen) return undefined;
-        const closeOnOutsidePress = (event) => {
-            if (!menuRef.current?.contains(event.target)) setMenuOpen(false);
-        };
-        const closeOnEscape = (event) => {
-            if (event.key === 'Escape') setMenuOpen(false);
-        };
-        document.addEventListener('pointerdown', closeOnOutsidePress);
-        document.addEventListener('keydown', closeOnEscape);
-        return () => {
-            document.removeEventListener('pointerdown', closeOnOutsidePress);
-            document.removeEventListener('keydown', closeOnEscape);
-        };
-    }, [menuOpen]);
-
-    return <div className={`task-list-row ${isSelected ? 'is-selected' : ''} ${isCompleted ? 'is-completed' : ''} ${dueState.isOverdue ? 'is-overdue' : ''}`}>
-        <button type="button" className="task-check" onClick={() => isCompleted ? onRestore(task.id) : onComplete(task.id)} aria-label={isCompleted ? `Restore ${task.title}` : `Complete ${task.title}`} aria-pressed={checked}>
-            <span>{checked && <Check size={13} strokeWidth={3.2} aria-hidden="true" />}</span>
-        </button>
-        <button type="button" disabled={isCompleted} className="task-row-content" onClick={() => !isCompleted && onSelect(task.id)}>
-            <span className="task-row-title">{task.title || 'Untitled task'}</span>
-            <span className="task-row-meta">
-                {task.deadline && dueLabel && (
-                    <span className={`task-row-due${dueState.isOverdue ? ' is-overdue' : ''}${dueState.isDueToday && !dueState.isOverdue ? ' is-today' : ''}`}>{dueLabel}</span>
-                )}
-                {task.subject && <span className="task-row-category"><i style={{ backgroundColor: color.color }} aria-hidden="true" />{task.subject}</span>}
-                {subtasks.length > 0 && <span>{doneSubtasks}/{subtasks.length} done</span>}
-                {estimate > 0 && <span>{formatEstimate(estimate)}</span>}
-            </span>
-        </button>
-        <DeadlineCountdown countdown={countdown} deadline={task.deadline} />
-        {!isCompleted && onPin && (
-            <button type="button" className="task-pin" disabled={pinned} onClick={() => onPin(task)}
-                title={pinned ? 'In today’s Top 3' : 'Add to today’s Top 3'}
-                aria-label={pinned ? `${task.title} is in today’s Top 3` : `Prioritize ${task.title} today`}>
-                <Flag size={16} fill={pinned ? 'currentColor' : 'none'} aria-hidden="true" />
+    return (
+        <div className={`task-item${due?.isLate ? ' is-late' : ''}${isCompleted ? ' is-done' : ''}${showSteps ? ' has-steps' : ''}`}
+            data-tone={getColorForSubject(task.subject).tone} style={showSteps ? { '--steps': doneSteps / steps.length } : undefined}>
+            <button type="button" className="task-check raised-check" aria-pressed={isCompleted}
+                aria-label={`${isCompleted ? 'Restore' : 'Complete'} ${task.title}`}
+                onClick={() => isCompleted ? onRestore(task.id) : onComplete(task.id)}>
+                <span>{isCompleted && <Check size={14} strokeWidth={3} aria-hidden="true" />}</span>
             </button>
-        )}
-        <div className="task-overflow" ref={menuRef}>
-            <button type="button" className="task-overflow-trigger" onClick={() => setMenuOpen((open) => !open)} aria-label={`Actions for ${task.title}`} aria-haspopup="menu" aria-expanded={menuOpen}><MoreHorizontal size={19} aria-hidden="true" /></button>
-            {menuOpen && <div className="ios-menu task-overflow-menu" role="menu" aria-label={`Actions for ${task.title}`}>
-                {!isCompleted && <button type="button" role="menuitem" onClick={() => { onSelect(task.id); setMenuOpen(false); }}>Edit task</button>}
-                {!isCompleted && <button type="button" role="menuitem" onClick={() => { onStartFocus(task); setMenuOpen(false); }}>Focus <Play size={17} aria-hidden="true" /></button>}
-                {!isCompleted && <button type="button" role="menuitem" onClick={() => { onRequestAIHelp(task); setMenuOpen(false); }}>Ask Agent <MessageCircle size={17} aria-hidden="true" /></button>}
-                <button type="button" role="menuitem" className="danger" onClick={() => { setMenuOpen(false); onDelete(task.id); }}>Delete <Trash2 size={17} aria-hidden="true" /></button>
-            </div>}
+            <button type="button" className="task-item__open" disabled={isCompleted} onClick={() => onSelect(task.id)}>
+                <span className="task-item__title">{task.title || 'Untitled task'}</span>
+                {(due || hasMeta) && (
+                    <span className="task-item__sub">
+                        {due && <span className="task-item__due"><strong>{due.lead}</strong>{due.note && <small>{due.note}</small>}</span>}
+                        {hasMeta && (
+                            <span className="task-item__meta">
+                                {task.subject && <span><i className="tone-dot" aria-hidden="true" />{task.subject}</span>}
+                                {steps.length > 0 && <span>{doneSteps} of {steps.length} steps</span>}
+                                {estimate > 0 && <span>{formatEstimate(estimate)}</span>}
+                            </span>
+                        )}
+                    </span>
+                )}
+            </button>
+            {!isCompleted && (
+                <button type="button" className="task-item__pin" disabled={pinned} onClick={() => onPin(task)}
+                    title={pinned ? 'In today’s Top 3' : 'Add to today’s Top 3'}
+                    aria-label={pinned ? `${task.title} is in today’s Top 3` : `Add ${task.title} to today’s Top 3`}>
+                    <Flag size={16} fill={pinned ? 'currentColor' : 'none'} aria-hidden="true" />
+                </button>
+            )}
+            <RowMenu
+                label={`Actions for ${task.title}`}
+                items={[
+                    ...(isCompleted ? [] : [
+                        ...(pinned ? [] : [{ label: 'Add to Top 3', icon: Flag, onSelect: () => onPin(task) }]),
+                        { label: 'Edit Task', icon: Pencil, onSelect: () => onSelect(task.id) },
+                        { label: 'Focus', icon: Play, onSelect: () => onStartFocus(task) },
+                        { label: 'Ask Agent', icon: MessageCircle, onSelect: () => onRequestAIHelp(task) },
+                    ]),
+                    { label: 'Delete', icon: Trash2, destructive: true, onSelect: () => onDelete(task.id) },
+                ]}
+            />
         </div>
-    </div>;
+    );
 };
 
 export { ChunkReorderItem, TaskListRow };

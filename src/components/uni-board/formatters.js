@@ -150,7 +150,8 @@ export const isEndOfDay = (value) => {
   return Boolean(date && date.getHours() === 23 && date.getMinutes() === 59);
 };
 
-const dayOffset = (value, now = new Date()) => {
+/** Whole calendar days from `now` to a date; null without one. */
+export const dayOffset = (value, now = new Date()) => {
   const date = asDate(value);
   const current = asDate(now);
   if (!date || !current) return null;

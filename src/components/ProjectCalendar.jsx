@@ -1,11 +1,10 @@
 import { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, ListFilter } from 'lucide-react';
 import { useProject } from '../context/ProjectContext';
-import { MenuButton, PageHeader } from '../ui';
+import { DateLeaf, MenuButton, PageHeader } from '../ui';
+import { getProjectTone } from './projectBoardUtils';
 
-// iOS system colors, one per project in list order.
-const PROJECT_TINTS = ['#ff2d55', '#af52de', '#007aff', '#30b0c7', '#34c759', '#ff9500'];
-const WEEKDAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 const startOfMonth = (date) => new Date(date.getFullYear(), date.getMonth(), 1);
 
@@ -23,7 +22,7 @@ export const ProjectCalendar = ({ onBack }) => {
 
     const deadlinesByDay = useMemo(() => {
         const byDay = new Map();
-        projectsWithPhases.forEach((project, projectIndex) => {
+        projectsWithPhases.forEach((project) => {
             if (hiddenProjectIds.includes(project.id)) return;
             project.phases.forEach((phase) => {
                 if (!phase.deadline) return;
@@ -36,7 +35,7 @@ export const ProjectCalendar = ({ onBack }) => {
                     day,
                     phaseName: phase.name,
                     projectTitle: project.title,
-                    tint: PROJECT_TINTS[projectIndex % PROJECT_TINTS.length],
+                    tone: getProjectTone(project),
                 });
             });
         });
@@ -44,7 +43,9 @@ export const ProjectCalendar = ({ onBack }) => {
     }, [projectsWithPhases, hiddenProjectIds, month]);
 
     const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
-    const leadingBlanks = month.getDay();
+    const leadingBlanks = (month.getDay() + 6) % 7;
+    const cells = [...Array(leadingBlanks).fill(null), ...Array.from({ length: daysInMonth }, (_, index) => index + 1)];
+    const weeks = Array.from({ length: Math.ceil(cells.length / 7) }, (_, index) => cells.slice(index * 7, index * 7 + 7));
     const isCurrentMonth = month.getFullYear() === today.getFullYear() && month.getMonth() === today.getMonth();
     const monthLabel = month.toLocaleDateString([], { month: 'long', year: 'numeric' });
 
@@ -68,7 +69,7 @@ export const ProjectCalendar = ({ onBack }) => {
         : [...deadlinesByDay.values()].flat().sort((a, b) => a.day - b.day);
     const listTitle = selectedDay
         ? new Date(month.getFullYear(), month.getMonth(), selectedDay).toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })
-        : 'This Month';
+        : 'This month';
 
     return (
         <div className="project-calendar push-enter">
@@ -94,71 +95,66 @@ export const ProjectCalendar = ({ onBack }) => {
                 ) : null}
             />
 
-            <section className="ui-card project-calendar__month" aria-label={monthLabel}>
-                <div className="project-calendar__nav">
-                    <h2>{monthLabel}</h2>
-                    <button type="button" onClick={() => changeMonth(-1)} aria-label="Previous month">
-                        <ChevronLeft size={20} />
-                    </button>
-                    <button type="button" onClick={() => changeMonth(1)} aria-label="Next month">
-                        <ChevronRight size={20} />
-                    </button>
-                </div>
+            <section aria-labelledby="project-calendar-month">
+                <header className="section-head">
+                    <h2 id="project-calendar-month">{monthLabel}</h2>
+                    <div className="project-calendar__nav">
+                        <button type="button" onClick={() => changeMonth(-1)} aria-label="Previous month"><ChevronLeft size={20} /></button>
+                        <button type="button" onClick={() => changeMonth(1)} aria-label="Next month"><ChevronRight size={20} /></button>
+                    </div>
+                </header>
 
                 <div className="project-calendar__weekdays" aria-hidden="true">
-                    {WEEKDAY_LETTERS.map((letter, index) => <span key={index}>{letter}</span>)}
+                    {WEEKDAYS.map((weekday) => <span key={weekday}>{weekday}</span>)}
                 </div>
 
-                <div className="project-calendar__grid">
-                    {Array.from({ length: leadingBlanks }, (_, index) => <span key={`blank-${index}`} />)}
-                    {Array.from({ length: daysInMonth }, (_, index) => {
-                        const day = index + 1;
-                        const deadlines = deadlinesByDay.get(day) || [];
-                        const isToday = isCurrentMonth && day === today.getDate();
-                        const isSelected = day === selectedDay;
-                        return (
-                            <button
-                                key={day}
-                                type="button"
-                                className={`project-calendar__day${isToday ? ' is-today' : ''}${isSelected ? ' is-selected' : ''}`}
-                                aria-pressed={isSelected}
-                                aria-label={`${day}${deadlines.length ? `, ${deadlines.length} deadline${deadlines.length !== 1 ? 's' : ''}` : ''}`}
-                                onClick={() => setSelectedDay(isSelected ? null : day)}
-                            >
-                                <span className="project-calendar__number">{day}</span>
-                                <span className="project-calendar__dots" aria-hidden="true">
-                                    {deadlines.slice(0, 3).map((deadline) => (
-                                        <i key={deadline.id} style={{ background: deadline.tint }} />
-                                    ))}
-                                </span>
-                            </button>
-                        );
-                    })}
-                </div>
-            </section>
-
-            <div className="ui-section-title">
-                <h2>{listTitle}</h2>
-            </div>
-            {listedDeadlines.length > 0 ? (
-                <div className="ui-group">
-                    {listedDeadlines.map((deadline) => (
-                        <div key={deadline.id} className="ui-list-row project-calendar__row">
-                            <i className="project-calendar__tint" style={{ background: deadline.tint }} aria-hidden="true" />
-                            <span className="ui-list-row__copy">
-                                <span className="ui-list-row__title">{deadline.phaseName}</span>
-                                <span className="ui-list-row__subtitle">
-                                    {selectedDay
-                                        ? deadline.projectTitle
-                                        : `${deadline.projectTitle} · ${new Date(month.getFullYear(), month.getMonth(), deadline.day).toLocaleDateString([], { month: 'short', day: 'numeric' })}`}
-                                </span>
-                            </span>
+                <div className="on-band">
+                    {weeks.map((week, weekIndex) => (
+                        <div key={weekIndex} className="project-calendar__week">
+                            {week.map((day, index) => {
+                                if (!day) return <span key={`blank-${index}`} />;
+                                const deadlines = deadlinesByDay.get(day) || [];
+                                const isToday = isCurrentMonth && day === today.getDate();
+                                const isSelected = day === selectedDay;
+                                return (
+                                    <button
+                                        key={day}
+                                        type="button"
+                                        className={`project-calendar__day${isToday ? ' is-today' : ''}${isSelected ? ' is-selected sun-raised' : ''}`}
+                                        aria-pressed={isSelected}
+                                        aria-label={`${day}${deadlines.length ? `, ${deadlines.length} deadline${deadlines.length !== 1 ? 's' : ''}` : ''}`}
+                                        onClick={() => setSelectedDay(isSelected ? null : day)}
+                                    >
+                                        <span className="project-calendar__number">{day}</span>
+                                        <span className="project-calendar__marks" aria-hidden="true">
+                                            {deadlines.slice(0, 3).map((deadline) => <i key={deadline.id} data-tone={deadline.tone} />)}
+                                        </span>
+                                    </button>
+                                );
+                            })}
                         </div>
                     ))}
                 </div>
-            ) : (
-                <p className="ui-empty-card">No deadlines.</p>
-            )}
+            </section>
+
+            <section className="project-calendar__list" aria-labelledby="project-calendar-list">
+                <header className="section-head"><h2 id="project-calendar-list">{listTitle}</h2></header>
+                {listedDeadlines.length > 0 ? (
+                    <ul role="list">
+                        {listedDeadlines.map((deadline) => (
+                            <li key={deadline.id}>
+                                <DateLeaf date={new Date(month.getFullYear(), month.getMonth(), deadline.day)} />
+                                <span>
+                                    <strong>{deadline.phaseName}</strong>
+                                    <span><i className="tone-dot" data-tone={deadline.tone} aria-hidden="true" />{deadline.projectTitle}</span>
+                                </span>
+                            </li>
+                        ))}
+                    </ul>
+                ) : (
+                    <p className="projects-quiet">No deadlines.</p>
+                )}
+            </section>
         </div>
     );
 };

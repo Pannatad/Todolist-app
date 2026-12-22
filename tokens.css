@@ -40,6 +40,23 @@
   --color-error-soft: #fdeceb;
   --color-overlay: rgb(0 0 0 / 0.32);
 
+  /* Sundial material: the band runs from noon light to midnight dim, and raised
+     faces sit on it (Today's dial and the sidebar) */
+  --band-noon: #f4f5f6;
+  --band-midnight: #dcdfe6;
+  --face-lit: #ffffff;
+  --face-shade: #f6f7f8;
+  --face-shadow: 26 32 46;
+
+  /* What a schedule block takes or gives: see utils/scheduleEnergy.js. */
+  --energy-fulfilling: #36b98a;
+  --energy-neutral: #f1be4b;
+  --energy-draining: #ef7665;
+  --energy-unrated: #a9adb4;
+  /* Where the light comes from; Sunlight keeps it at the current time. */
+  --sun-x: 0;
+  --sun-y: -1;
+
   /* Bar material (navigation bar, tab bar) */
   --material-bar: rgb(249 249 251 / 0.78);
   --material-thick: rgb(255 255 255 / 0.86);
@@ -116,6 +133,16 @@
   --color-fill: rgb(118 118 128 / 0.24);
   --color-fill-strong: rgb(118 118 128 / 0.36);
   --color-pressed: rgb(255 255 255 / 0.08);
+
+  --band-noon: #242527;
+  --band-midnight: #16171b;
+  --face-lit: #2a2b2d;
+  --face-shade: #1d1e20;
+  --face-shadow: 0 0 0;
+  --energy-fulfilling: #4fc596;
+  --energy-neutral: #e9bd57;
+  --energy-draining: #ee8272;
+  --energy-unrated: #7c8087;
 
   --color-rule: #38383a;
   --color-rule-2: #48484a;

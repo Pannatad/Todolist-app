@@ -1,29 +1,20 @@
-/* eslint-disable react-hooks/set-state-in-effect */
-import React, { useEffect, useState } from 'react';
-import { AnimatePresence, motion as Motion } from 'framer-motion';
-import { Check, Circle, Clock, Edit2, FileText, Flame, History, Lock, Star, Trash2 } from 'lucide-react';
-import { RowMenu } from '../ui';
-import { formatTimeValue, getCurrentTimeValue, timeInputToValue, timeValueToInput } from './habitValueUtils';
-import { SCORE_MAX } from './habitModalUtils';
+import React, { useState } from 'react';
+import { Check, Clock, Edit2, FileText, History, Lock, Minus, Plus, Trash2 } from 'lucide-react';
+import { ProgressDial, RowMenu } from '../ui';
+import { formatShortTimeValue, getCurrentTimeValue, timeInputToValue, timeValueToInput } from './habitValueUtils';
+import { DAYS, SCORE_MAX } from './habitModalUtils';
 
-const formatTime12h = (timeStr) => {
-    if (!timeStr) return null;
-    const [hours, minutes] = timeStr.split(':');
-    const hour = parseInt(hours, 10);
-    const ampm = hour >= 12 ? 'PM' : 'AM';
-    const hour12 = hour % 12 || 12;
-    return `${hour12}:${minutes} ${ampm}`;
+const formatReminder = (time) => {
+    const [hours, minutes] = time.split(':').map(Number);
+    return `${hours % 12 || 12}:${String(minutes).padStart(2, '0')} ${hours >= 12 ? 'PM' : 'AM'}`;
 };
 
-const getFrequencyLabel = (habit) => {
-    if (habit.frequency === 'daily') return 'Daily';
-    if (habit.schedule_days?.length) {
-        const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-        return habit.schedule_days.map((day) => dayNames[day]).join(', ');
-    }
-    return 'Custom';
-};
+const plural = (count, noun) => `${count} ${noun}${count === 1 ? '' : 's'}`;
 
+/**
+ * One habit as a small dial: the ring fills toward the day's target, and
+ * pressing the face logs it. Lengths and scores are set beneath the name.
+ */
 const HabitCard = ({
     habit,
     log,
@@ -35,315 +26,143 @@ const HabitCard = ({
     onDelete,
     streak,
     seedInsight,
-    compact = false,
     disabled = false,
     disabledReason = '',
 }) => {
-    const [justCompleted, setJustCompleted] = useState(false);
     const [localDuration, setLocalDuration] = useState(null);
-    const [isEditingNote, setIsEditingNote] = useState(false);
-    const [noteDraft, setNoteDraft] = useState(log?.notes || '');
-    const actualValue = log?.value ?? 0;
-    const currentValue = localDuration !== null ? localDuration : actualValue;
-    const isCompleted = log?.completed || false;
-    const noteText = log?.notes || '';
+    // The note being written, or null when nobody is writing one.
+    const [noteDraft, setNoteDraft] = useState(null);
+    const { id, name, type, target } = habit;
+    const loggedValue = log?.value ?? 0;
+    const value = localDuration ?? loggedValue;
+    const done = log?.completed || false;
+    const note = log?.notes || '';
     // Avoid habits work like a checkbox: done means a clean day.
-    const isCheckLike = habit.type === 'check' || habit.type === 'avoid';
-    const progress = isCheckLike
-        ? (isCompleted ? 100 : 0)
-        : Math.min((currentValue / (habit.type === 'score' ? SCORE_MAX : habit.target)) * 100, 100);
-    const currentStreak = streak?.current || 0;
-    const seedEnded = Boolean(seedInsight?.ended);
+    const isCheck = type === 'check' || type === 'avoid';
+    const progress = done ? 1 : isCheck || type === 'time' ? 0 : value / (type === 'score' ? SCORE_MAX : target);
+    const streakDays = streak?.current || 0;
 
-    useEffect(() => {
-        setNoteDraft(log?.notes || '');
-    }, [log?.notes]);
-
-    const pulseCompletion = () => {
-        setJustCompleted(true);
-        setTimeout(() => setJustCompleted(false), 1000);
-    };
-
-    const handleIncrement = (event) => {
-        event?.stopPropagation();
+    const press = () => {
         if (disabled) return;
-        if (isCheckLike) {
-            if (!isCompleted) pulseCompletion();
-            onLog(habit.id, isCompleted ? 0 : 1, !isCompleted);
-            return;
-        }
-        if (habit.type === 'score') {
-            if (!isCompleted) pulseCompletion();
-            onLog(habit.id, isCompleted ? 0 : 3, !isCompleted);
-            return;
-        }
-        if (habit.type === 'time') {
-            if (!isCompleted) pulseCompletion();
-            onLog(habit.id, isCompleted ? 0 : getCurrentTimeValue(), !isCompleted);
-            return;
-        }
-        const nextValue = Math.min(currentValue + 1, habit.target);
-        if (nextValue >= habit.target && !isCompleted) pulseCompletion();
-        onLog(habit.id, nextValue, nextValue >= habit.target);
+        if (isCheck) onLog(id, done ? 0 : 1, !done);
+        // A finished count or a noted time stays put; the menu and the field below change those.
+        else if (done) return;
+        else if (type === 'time') onLog(id, getCurrentTimeValue(), true);
+        else onLog(id, value + 1, value + 1 >= target);
     };
 
-    const handleDurationChange = (event) => {
-        event.stopPropagation();
-        if (disabled) return;
-        const parsedValue = parseInt(event.target.value, 10);
-        setLocalDuration(Number.isFinite(parsedValue) ? Math.max(0, parsedValue) : 0);
-    };
-
-    const handleDurationCommit = (event) => {
-        event?.stopPropagation();
+    const commitDuration = () => {
         if (disabled || localDuration === null) return;
-        if (localDuration >= habit.target && actualValue < habit.target) pulseCompletion();
-        onLog(habit.id, localDuration, localDuration >= habit.target);
+        onLog(id, localDuration, localDuration >= target);
         setLocalDuration(null);
     };
 
-    const handleScoreChange = (score, event) => {
-        event?.stopPropagation();
-        if (disabled) return;
-        if (score === currentValue && isCompleted) {
-            onLog(habit.id, 0, false);
-            return;
-        }
-        if (!isCompleted) pulseCompletion();
-        onLog(habit.id, score, true);
+    const pickScore = (score) => {
+        const clearing = done && score === value;
+        onLog(id, clearing ? 0 : score, !clearing);
     };
 
-    const handleTimeChange = (event) => {
-        event.stopPropagation();
-        if (disabled) return;
-        const timeValue = timeInputToValue(event.target.value);
-        if (timeValue === null) return;
-        if (!isCompleted) pulseCompletion();
-        onLog(habit.id, timeValue, true);
+    const changeTime = (event) => {
+        const time = timeInputToValue(event.target.value);
+        if (time !== null) onLog(id, time, true);
     };
 
-    const clearTime = (event) => {
-        event.stopPropagation();
-        if (disabled) return;
-        onLog(habit.id, 0, false);
+    const saveNote = () => {
+        onSaveNote?.(id, noteDraft.trim());
+        setNoteDraft(null);
     };
 
-    const handleSaveNote = () => {
-        if (disabled) return;
-        onSaveNote?.(habit.id, noteDraft.trim());
-        setIsEditingNote(false);
-    };
+    const face = type === 'time' ? (done ? <span className="is-time">{formatShortTimeValue(value)}</span> : <Clock className="is-hint" strokeWidth={2.2} />)
+        : type === 'score' ? (value || <span className="is-hint">–</span>)
+            : done ? <Check strokeWidth={2.8} />
+                : isCheck ? <Check className="is-hint" strokeWidth={2.6} />
+                    : type === 'count' ? <Plus strokeWidth={2.2} />
+                        : (value || <Clock className="is-hint" strokeWidth={2.2} />);
+    const dial = <ProgressDial value={progress} tone={habit.color || 'slate'}>{face}</ProgressDial>;
 
-    if (compact) {
-        return (
-            <Motion.button
-                whileTap={{ scale: 0.96 }}
-                onClick={handleIncrement}
-                disabled={disabled}
-                aria-label={isCompleted ? `Undo ${habit.name}` : `Complete ${habit.name}`}
-                className={`habit-compact-control${isCompleted ? ' is-completed' : ''}`}
-            >
-                {isCompleted ? <Check size={16} strokeWidth={3} /> : <span>+</span>}
-            </Motion.button>
-        );
-    }
+    const pressLabel = isCheck
+        ? (done ? `Undo ${name}` : type === 'avoid' ? `Mark ${name} as a clean day` : `Complete ${name}`)
+        : type === 'time' ? (done ? `${name}, logged` : `Log ${name} now`)
+            : done ? `${name}, done` : `Add one to ${name}`;
+
+    const meta = [
+        type === 'count' && `${value} of ${target}`,
+        type === 'duration' && `${value} of ${target} min`,
+        type === 'avoid' && 'Avoid',
+        habit.frequency !== 'daily' && habit.schedule_days?.length > 0
+            && habit.schedule_days.map((day) => DAYS[day].full.slice(0, 3)).join(', '),
+        habit.reminder_time && formatReminder(habit.reminder_time),
+        streakDays > 0 && (type === 'avoid' ? plural(streakDays, 'clean day') : `${streakDays}-day streak`),
+    ].filter(Boolean);
 
     return (
-        <Motion.article
-            className={`habit-row${isCompleted ? ' is-completed' : ''}${disabled ? ' is-disabled' : ''}`}
-            data-habit-color={habit.color || 'slate'}
-        >
-            <AnimatePresence>
-                {justCompleted && (
-                    <Motion.div
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0 }}
-                        className="habit-row__completion"
-                        aria-hidden="true"
-                    />
+        <article className={`habit-row${done ? ' is-done' : ''}${disabled ? ' is-locked' : ''}`} data-tone={habit.color || 'slate'}>
+            {type === 'duration' || type === 'score' ? <span className="habit-row__mark">{dial}</span> : (
+                <button type="button" className="habit-row__mark" onClick={press} disabled={disabled}
+                    aria-pressed={isCheck ? done : undefined} aria-label={pressLabel} title={disabled ? disabledReason : undefined}>
+                    {dial}
+                </button>
+            )}
+
+            <div className="habit-row__body">
+                <h3>{name}</h3>
+                {(meta.length > 0 || disabled) && (
+                    <p className="habit-row__meta">
+                        {meta.map((item) => <span key={item}>{item}</span>)}
+                        {disabled && <span title={disabledReason}><Lock size={11} aria-hidden="true" /> {seedInsight?.ended ? 'Seed ended' : 'Read-only'}</span>}
+                    </p>
                 )}
-            </AnimatePresence>
 
-            <div className="habit-row__main">
-                <div className="habit-row__mark">
-                    {habit.type === 'duration' || habit.type === 'time' ? (
-                        <span className="habit-row__type-icon" title={habit.type === 'time' ? 'Time habit' : 'Duration habit'}>
-                            <Clock size={17} aria-hidden="true" />
-                        </span>
-                    ) : habit.type === 'score' ? (
-                        <span className="habit-row__type-icon" title="Score habit">
-                            <Star size={17} aria-hidden="true" />
-                        </span>
-                    ) : (
-                        <Motion.button
-                            whileTap={{ scale: 0.92 }}
-                            onClick={handleIncrement}
-                            disabled={disabled}
-                            title={disabled ? disabledReason : undefined}
-                            aria-label={isCompleted ? `Undo ${habit.name}` : habit.type === 'avoid' ? `Mark ${habit.name} as a clean day` : `Log ${habit.name}`}
-                            className={`habit-row__check${isCompleted ? ' is-completed' : ''}`}
-                        >
-                            {isCompleted ? <Check size={17} strokeWidth={3} /> : <Circle size={19} strokeWidth={1.8} />}
-                        </Motion.button>
-                    )}
-                </div>
+                {type === 'duration' && (
+                    <input type="range" className="habit-slider" min="0" max={target} value={value}
+                        style={{ '--fill': `${Math.min(1, value / target) * 100}%` }}
+                        onChange={(event) => setLocalDuration(Number(event.target.value))}
+                        onPointerUp={commitDuration} onKeyUp={commitDuration} onBlur={commitDuration}
+                        disabled={disabled} aria-label={`${name}, minutes`} />
+                )}
 
-                <div className="habit-row__body">
-                    <div className="habit-row__heading">
-                        <div className="habit-row__title-line">
-                            <span className="habit-row__icon" aria-hidden="true">{habit.icon}</span>
-                            <h3 className={isCompleted ? 'is-completed' : ''}>{habit.name}</h3>
-                        </div>
-                        <div className="habit-row__meta">
-                            {habit.type === 'avoid' && <span>Avoid</span>}
-                            <span>{getFrequencyLabel(habit)}</span>
-                            {habit.reminder_time && <span>{formatTime12h(habit.reminder_time)}</span>}
-                            {currentStreak > 0 && (
-                                <span className="habit-row__streak">
-                                    <Flame size={13} strokeWidth={2.5} aria-hidden="true" />
-                                    {habit.type === 'avoid'
-                                        ? `${currentStreak} clean ${currentStreak === 1 ? 'day' : 'days'}`
-                                        : `${currentStreak} day streak`}
-                                </span>
-                            )}
-                            {disabled && (
-                                <span title={disabledReason}>
-                                    <Lock size={12} aria-hidden="true" />
-                                    {seedEnded ? 'Seed ended' : 'Read-only'}
-                                </span>
-                            )}
+                {type === 'score' && (
+                    <div className="habit-score" role="group" aria-label={`Rate ${name} from 1 to ${SCORE_MAX}`}>
+                        {Array.from({ length: SCORE_MAX }, (_, index) => index + 1).map((score) => (
+                            <button key={score} type="button" onClick={() => pickScore(score)} disabled={disabled}
+                                aria-label={`Score ${score} out of ${SCORE_MAX}`} aria-pressed={value === score}
+                                className={value === score ? 'sun-raised' : undefined}>
+                                {score}
+                            </button>
+                        ))}
+                    </div>
+                )}
+
+                {type === 'time' && done && (
+                    <div className="habit-time">
+                        <input type="time" value={timeValueToInput(value)} onChange={changeTime} disabled={disabled} aria-label={`${name} time`} />
+                        <button type="button" onClick={() => onLog(id, 0, false)} disabled={disabled}>Clear</button>
+                    </div>
+                )}
+
+                {noteDraft !== null ? (
+                    <div className="habit-note">
+                        <textarea value={noteDraft} onChange={(event) => setNoteDraft(event.target.value)} rows={2} autoFocus
+                            aria-label={`Note for ${name}`} placeholder="How did it go?" />
+                        <div>
+                            <button type="button" onClick={() => setNoteDraft(null)}>Cancel</button>
+                            <button type="button" className="is-primary" onClick={saveNote}>Save</button>
                         </div>
                     </div>
-
-                    {!isCheckLike && (
-                        <div className="habit-row__progress">
-                            {habit.type === 'count' && (
-                                <div className="habit-progress-line">
-                                    <div className="habit-progress-line__bar" aria-hidden="true">
-                                        <span style={{ width: `${progress}%` }} />
-                                    </div>
-                                    <span className="habit-progress-line__value">{currentValue}/{habit.target}</span>
-                                </div>
-                            )}
-                            {habit.type === 'duration' && (
-                                <div className="habit-duration-line">
-                                    <input
-                                        id={`habit-duration-${habit.id}`}
-                                        type="range"
-                                        min="0"
-                                        max={habit.target}
-                                        value={currentValue}
-                                        onChange={handleDurationChange}
-                                        onMouseUp={handleDurationCommit}
-                                        onTouchEnd={handleDurationCommit}
-                                        onBlur={handleDurationCommit}
-                                        disabled={disabled}
-                                        title={disabled ? disabledReason : undefined}
-                                        aria-label={`${habit.name} duration`}
-                                    />
-                                    <span className="habit-progress-line__value">{currentValue}/{habit.target} min</span>
-                                </div>
-                            )}
-                            {habit.type === 'score' && (
-                                <div className="habit-score-picker" role="group" aria-label={`Rate ${habit.name} from 1 to ${SCORE_MAX}`}>
-                                    {Array.from({ length: SCORE_MAX }, (_, index) => index + 1).map((score) => (
-                                        <button
-                                            key={score}
-                                            type="button"
-                                            onClick={(event) => handleScoreChange(score, event)}
-                                            disabled={disabled}
-                                            aria-label={`Score ${score} out of ${SCORE_MAX}`}
-                                            aria-pressed={currentValue === score}
-                                            className={`habit-score-picker__option${currentValue === score ? ' is-selected' : ''}`}
-                                        >
-                                            {score}
-                                        </button>
-                                    ))}
-                                </div>
-                            )}
-                            {habit.type === 'time' && (
-                                <div className="habit-time-line">
-                                    <label htmlFor={`habit-time-${habit.id}`}>Wake-up time</label>
-                                    <input
-                                        id={`habit-time-${habit.id}`}
-                                        type="time"
-                                        value={isCompleted ? timeValueToInput(currentValue) : ''}
-                                        onChange={handleTimeChange}
-                                        onClick={(event) => event.stopPropagation()}
-                                        disabled={disabled}
-                                        aria-label={`${habit.name} time`}
-                                    />
-                                    {isCompleted && (
-                                        <span className="habit-time-line__value">{formatTimeValue(currentValue)}</span>
-                                    )}
-                                    {isCompleted && (
-                                        <button type="button" onClick={clearTime} disabled={disabled}>
-                                            Clear
-                                        </button>
-                                    )}
-                                </div>
-                            )}
-                        </div>
-                    )}
-
-                    {(isEditingNote || noteText) && (
-                        <div className="habit-row__notes">
-                            {isEditingNote ? (
-                                <div className="habit-note-editor">
-                                    <textarea
-                                        value={noteDraft}
-                                        onChange={(event) => setNoteDraft(event.target.value)}
-                                        onClick={(event) => event.stopPropagation()}
-                                        disabled={disabled}
-                                        rows={2}
-                                        autoFocus
-                                        placeholder={habit.type === 'duration' ? 'e.g. Woke up at 6:20 AM' : 'e.g. Walking, running 2 km, weight training'}
-                                    />
-                                    <div className="habit-note-editor__actions">
-                                        <button
-                                            type="button"
-                                            onClick={(event) => {
-                                                event.stopPropagation();
-                                                setNoteDraft(noteText);
-                                                setIsEditingNote(false);
-                                            }}
-                                        >
-                                            Cancel
-                                        </button>
-                                        <button type="button" onClick={handleSaveNote} disabled={disabled} className="is-primary">
-                                            Save
-                                        </button>
-                                    </div>
-                                </div>
-                            ) : (
-                                <p className="habit-row__note-text">
-                                    <FileText size={13} aria-hidden="true" />
-                                    <span>{noteText}</span>
-                                </p>
-                            )}
-                        </div>
-                    )}
-                </div>
-
-                <div className="habit-row__actions">
-                    {habit.type === 'count' && (
-                        <button type="button" className="habit-row__log-button" onClick={handleIncrement} disabled={disabled}>
-                            {isCompleted ? 'Done' : '+1'}
-                        </button>
-                    )}
-                    <RowMenu
-                        label={`Actions for ${habit.name}`}
-                        items={[
-                            ...(!disabled ? [{ label: noteText ? 'Edit Note' : 'Add Note', icon: FileText, onSelect: () => setIsEditingNote(true) }] : []),
-                            ...(onViewNotes && noteCount > 0 ? [{ label: `Note History (${noteCount})`, icon: History, onSelect: onViewNotes }] : []),
-                            { label: 'Edit Habit', icon: Edit2, onSelect: () => onEdit?.(habit) },
-                            { label: 'Delete', icon: Trash2, destructive: true, onSelect: () => onDelete?.(habit.id) },
-                        ]}
-                    />
-                </div>
+                ) : note && <p className="habit-row__note">{note}</p>}
             </div>
-        </Motion.article>
+
+            <RowMenu
+                label={`Actions for ${name}`}
+                items={[
+                    ...(!disabled && type === 'count' && value > 0 ? [{ label: 'Take one back', icon: Minus, onSelect: () => onLog(id, value - 1, false) }] : []),
+                    ...(!disabled ? [{ label: note ? 'Edit Note' : 'Add Note', icon: FileText, onSelect: () => setNoteDraft(note) }] : []),
+                    ...(onViewNotes && noteCount > 0 ? [{ label: `Note History (${noteCount})`, icon: History, onSelect: onViewNotes }] : []),
+                    { label: 'Edit Habit', icon: Edit2, onSelect: () => onEdit?.(habit) },
+                    { label: 'Delete', icon: Trash2, destructive: true, onSelect: () => onDelete?.(id) },
+                ]}
+            />
+        </article>
     );
 };
 

@@ -10,18 +10,17 @@ const firstLine = (details = '') => details
     .map((line) => line.replace(/^\s*(?:- \[[ xX]\]|[-*]|\d+\.)\s?/, '').trim())
     .find(Boolean) || '';
 
-const IdeaRow = ({ node, branchCount, onOpen }) => {
+const IdeaTile = ({ node, branchCount, onOpen }) => {
     const preview = firstLine(node.details);
     return (
-        <button type="button" className={`ui-list-row idea-row${node.completed ? ' is-done' : ''}`} onClick={() => onOpen(node.id)}>
-            <i className="idea-row__dot" style={{ background: getIdeaHex(node.color) }} aria-hidden="true" />
-            <span className="ui-list-row__copy">
-                <span className="ui-list-row__title">{node.title}</span>
-                {preview && <span className="ui-list-row__subtitle">{preview}</span>}
-            </span>
-            {node.focused && <Star size={14} className="idea-row__star" fill="currentColor" aria-label="Focused" />}
-            {branchCount > 0 && <span className="idea-row__count">{branchCount}</span>}
-            <ChevronRight size={18} className="shell-chevron" aria-hidden="true" />
+        <button type="button" className={`idea-tile sun-raised${node.completed ? ' is-done' : ''}`} onClick={() => onOpen(node.id)}>
+            <strong>
+                <i className="idea-row__dot" style={{ background: getIdeaHex(node.color) }} aria-hidden="true" />
+                <span>{node.title}</span>
+                {node.focused && <Star size={14} className="idea-row__star" fill="currentColor" aria-label="Focused" />}
+            </strong>
+            {preview && <span className="idea-tile__preview">{preview}</span>}
+            {branchCount > 0 && <span className="idea-tile__count">{branchCount} {branchCount === 1 ? 'branch' : 'branches'}</span>}
         </button>
     );
 };
@@ -85,46 +84,40 @@ const IdeasBoard = () => {
 
     return (
         <div className="ideas-board">
-            <label className="ui-search">
-                <Search size={16} aria-hidden="true" />
-                <input
-                    type="search"
-                    value={query}
-                    onChange={(event) => setQuery(event.target.value)}
-                    placeholder="Search"
-                    aria-label="Search ideas"
-                />
-            </label>
+            <div className="ideas-board__bar">
+                <form className="idea-new" onSubmit={handleCreateIdea}>
+                    <Plus size={18} aria-hidden="true" />
+                    <input
+                        value={newTitle}
+                        onChange={(event) => setNewTitle(event.target.value)}
+                        placeholder="New idea"
+                        aria-label="New idea"
+                        enterKeyHint="done"
+                    />
+                    {newTitle.trim() && <button type="submit">Add</button>}
+                </form>
+                <label className="pill-search">
+                    <Search size={16} aria-hidden="true" />
+                    <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search" aria-label="Search ideas" />
+                </label>
+            </div>
 
-            <div className="ui-group ideas-board__list">
-                {!normalizedQuery && (
-                    <form className="idea-new" onSubmit={handleCreateIdea}>
-                        <span className="idea-new__plus" aria-hidden="true"><Plus size={14} strokeWidth={2.8} /></span>
-                        <input
-                            value={newTitle}
-                            onChange={(event) => setNewTitle(event.target.value)}
-                            placeholder="New Idea"
-                            aria-label="New idea"
-                            enterKeyHint="done"
-                        />
-                        {newTitle.trim() && <button type="submit" className="ui-text-button">Add</button>}
-                    </form>
-                )}
-                {loading ? (
-                    <p className="ideas-board__empty">Loading…</p>
-                ) : listedNodes.length === 0 ? (
-                    <p className="ideas-board__empty">{normalizedQuery ? 'No ideas match.' : 'No ideas yet.'}</p>
-                ) : (
-                    listedNodes.map((node) => (
-                        <IdeaRow
+            {loading ? (
+                <p className="projects-quiet" role="status">Loading…</p>
+            ) : listedNodes.length === 0 ? (
+                <p className="projects-quiet">{normalizedQuery ? 'No ideas match.' : 'No ideas yet.'}</p>
+            ) : (
+                <div className="ideas-board__grid">
+                    {listedNodes.map((node) => (
+                        <IdeaTile
                             key={node.id}
                             node={node}
                             branchCount={(childrenByParentId[node.id] || []).length}
                             onOpen={openIdea}
                         />
-                    ))
-                )}
-            </div>
+                    ))}
+                </div>
+            )}
 
             <Sheet
                 open={Boolean(openNode)}

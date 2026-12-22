@@ -236,7 +236,7 @@ const LearningPathDetailView = ({ path, onBack }) => {
             resourceCount > 0 ? `${resourceCount} resource${resourceCount !== 1 ? 's' : ''}` : null,
             isCompleted && !topic.exercise_completed ? 'Needs exercise' : null,
             isCompleted && !topic.revision_completed ? 'Needs revision' : null,
-        ].filter(Boolean).join(' · ');
+        ].filter(Boolean);
 
         return (
             <article key={topic.id} className={`learning-topic${isLocked ? ' is-locked' : ''}`} data-status={topic.status}>
@@ -259,7 +259,7 @@ const LearningPathDetailView = ({ path, onBack }) => {
                 )}
                 <button type="button" className="learning-topic__body" onClick={() => handleEditTopic(topic)}>
                     <span className="learning-topic__title">{topic.title}</span>
-                    {meta && <span className="learning-topic__meta">{meta}</span>}
+                    {meta.length > 0 && <span className="learning-topic__meta">{meta.map((item) => <span key={item}>{item}</span>)}</span>}
                 </button>
                 {onGripPointerDown ? (
                     <button

@@ -29,6 +29,7 @@ import { IdeaBoardProvider } from './context/IdeaBoardContext';
 import { ShellContext, ToastProvider } from './ui';
 import TabBar from './shell/TabBar';
 import Sidebar from './shell/Sidebar';
+import { Sunlight } from './shell/sunlight';
 import { AccountSheet, MoreSheet } from './shell/ShellSheets';
 import { PRIMARY_TAB_IDS, TABS, resolveTab } from './shell/tabs';
 
@@ -293,6 +294,7 @@ function App() {
                   <AgentLauncher>
                     {(openAgent) => (
                       <div className="app-shell" data-active-tab={activeTab}>
+                        <Sunlight />
                         <Sidebar
                           selectedTab={selectedTab}
                           onSelect={navigateTo}

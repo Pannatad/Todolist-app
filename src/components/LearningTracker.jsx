@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useLearning } from '../context/LearningContext';
 import LearningPathDetailView from './LearningPathDetailView';
 import LearningTrackerContent from './LearningTrackerContent';
-import { DASHBOARD_SORT_OPTIONS, PINNED_PATHS_STORAGE_KEY } from './learningTrackerUtils';
+import { formatStudyTime, PINNED_PATHS_STORAGE_KEY } from './learningTrackerUtils';
 
 const LearningTracker = () => {
     const {
@@ -18,7 +18,6 @@ const LearningTracker = () => {
         archiveLearningPath,
         restoreLearningPath,
         getPathProgress,
-        getPathEstimatedTime,
         getPathTotalTime,
         getCategories,
         getInProgressTopicsWithPaths,
@@ -71,27 +70,11 @@ const LearningTracker = () => {
         return paths;
     }, [learningPaths, showArchived, searchQuery]);
 
-    // Group by category
-    const groupedPaths = useMemo(() => {
-        const groups = {};
-        const pinnedPaths = filteredPaths.filter((path) => pinnedPathIds.includes(path.id));
-        const unpinnedPaths = filteredPaths.filter((path) => !pinnedPathIds.includes(path.id));
-
-        unpinnedPaths.forEach(path => {
-            const cat = path.category && path.category.trim() !== '' ? path.category.trim() : 'Uncategorized';
-            if (!groups[cat]) groups[cat] = [];
-            groups[cat].push(path);
-        });
-        // Sort categories alphabetically, but Uncategorized last
-        const sortedKeys = Object.keys(groups).sort((a, b) => {
-            if (a === 'Uncategorized') return 1;
-            if (b === 'Uncategorized') return -1;
-            return a.localeCompare(b);
-        });
-        const categoryGroups = sortedKeys.map(key => ({ category: key, paths: groups[key] }));
-        return pinnedPaths.length > 0
-            ? [{ category: 'Pinned', paths: pinnedPaths }, ...categoryGroups]
-            : categoryGroups;
+    // Pinned first, then side by side by category.
+    const visiblePaths = useMemo(() => {
+        const rank = (path) => (pinnedPathIds.includes(path.id) ? 0 : path.category?.trim() ? 1 : 2);
+        return [...filteredPaths].sort((a, b) => rank(a) - rank(b)
+            || (rank(a) === 1 ? a.category.trim().localeCompare(b.category.trim()) : 0));
     }, [filteredPaths, pinnedPathIds]);
 
     // In-progress topics
@@ -110,26 +93,15 @@ const LearningTracker = () => {
         });
     }, [learningPaths]);
 
-    // Overall stats
-    const stats = useMemo(() => {
-        const activePaths = learningPaths.filter(p => !p.archived);
-        const activePathIds = activePaths.map(p => p.id);
-        const activeTopics = topics.filter((topic) => activePathIds.includes(topic.learning_path_id));
-        const completed = activeTopics.filter(t => t.status === 'completed' || t.status === 'mastered').length;
-        const inProgress = activeTopics.filter(t => t.status === 'in_progress').length;
-        const plannedTime = activeTopics
-            .filter(t => activePathIds.includes(t.learning_path_id))
-            .reduce((sum, t) => sum + (t.estimated_time || 0), 0);
-        const studiedTime = activePathIds.reduce((sum, pathId) => sum + getPathTotalTime(pathId), 0);
-
-        return {
-            totalPaths: activePaths.length,
-            totalTopics: activeTopics.length,
-            completed,
-            inProgress,
-            plannedTime,
-            studiedTime,
-        };
+    const summary = useMemo(() => {
+        const activeIds = new Set(learningPaths.filter((path) => !path.archived).map((path) => path.id));
+        const activeTopics = topics.filter((topic) => activeIds.has(topic.learning_path_id));
+        const done = activeTopics.filter((topic) => topic.status === 'completed' || topic.status === 'mastered').length;
+        const studied = [...activeIds].reduce((sum, id) => sum + getPathTotalTime(id), 0);
+        return [
+            activeTopics.length > 0 && `${done} of ${activeTopics.length} topics done`,
+            studied > 0 && `${formatStudyTime(studied)} studied`,
+        ].filter(Boolean).join(', ');
     }, [learningPaths, topics, getPathTotalTime]);
 
     const subjectDashboard = useMemo(() => {
@@ -202,13 +174,6 @@ const LearningTracker = () => {
             });
     }, [subjectDashboard, dashboardShowArchived, dashboardCategory, dashboardSort]);
 
-    const formatTime = (minutes) => {
-        if (!minutes) return '0h';
-        if (minutes < 60) return `${minutes}m`;
-        const h = Math.floor(minutes / 60);
-        return `${h}h`;
-    };
-
     // Handle save path
     const handleSavePath = async (pathData) => {
         if (pathData.id) {
@@ -249,12 +214,8 @@ const LearningTracker = () => {
             editingPath={editingPath}
             existingCategories={existingCategories}
             filteredDashboardSubjects={filteredDashboardSubjects}
-            filteredPaths={filteredPaths}
-            formatTime={formatTime}
-            getPathEstimatedTime={getPathEstimatedTime}
-            getPathProgress={getPathProgress}
-            getPathTotalTime={getPathTotalTime}
-            groupedPaths={groupedPaths}
+            paths={visiblePaths}
+            subjects={subjectDashboard}
             handleSavePath={handleSavePath}
             handleTogglePinnedPath={handleTogglePinnedPath}
             inProgressTopics={inProgressTopics}
@@ -278,8 +239,7 @@ const LearningTracker = () => {
             showArchived={showArchived}
             showPathModal={showPathModal}
             showSettings={showSettings}
-            stats={stats}
-            topics={topics}
+            summary={summary}
         />
     );
 };

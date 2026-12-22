@@ -36,7 +36,7 @@ const GardenSidebar = ({ view }) => {
             </button>
         </div>
         <section className="task-subtasks">
-            <header><div><h2>Subtasks</h2>{selectedChunks.length > 0 && <p>{completedChunks} of {selectedChunks.length} done · {formatEstimatedTime(chunkTotalMinutes) || 'No estimate'}</p>}</div></header>
+            <header><div><h2>Subtasks</h2>{selectedChunks.length > 0 && <p>{completedChunks} of {selectedChunks.length} done{chunkTotalMinutes > 0 && `, ${formatEstimatedTime(chunkTotalMinutes)} in all`}</p>}</div></header>
             <Reorder.Group axis="y" values={visibleChunks} onReorder={reorderChunks} className="task-subtask-list">
                 {visibleChunks.map((chunk) => <ChunkReorderItem key={chunk.id} chunk={chunk} expandedChunkIds={expandedChunkIds} newNestedDraft={newNestedDrafts[chunk.id]} onAddNested={addNestedSubtask} onDelete={deleteChunk} onDeleteNested={deleteNestedSubtask} onDragEnd={saveChunkOrder} onToggleExpanded={toggleChunkExpanded} onUpdate={updateChunk} onUpdateNested={updateNestedSubtask} onUpdateNestedDraft={updateNestedDraft} />)}
             </Reorder.Group>

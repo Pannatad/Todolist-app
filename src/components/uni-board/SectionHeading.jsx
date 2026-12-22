@@ -1,23 +1,21 @@
-import { getKindLabel } from './constants';
+import { getKindLabel, getKindTone } from './constants';
 
-// Plain section title with an optional grey count, matching the src/ui section titles.
+// Plain section title with an optional quiet count and controls on its right.
 export const SectionHeading = ({ id, title, count, children }) => (
-  <div className="ui-section-title uni-section-head">
+  <header className="section-head">
     <h2 id={id}>
       {title}
-      {count !== undefined && <span className="uni-section-head__count">{count}</span>}
+      {count !== undefined && <span className="uni-count">{count}</span>}
     </h2>
     {children}
-  </div>
+  </header>
 );
 
 // "● Exam · Linear Algebra": a small colored dot is the only color on the row.
-export const KindMeta = ({ kind, detail, dot = true, detailClassName = '' }) => (
-  <span className="uni-board-item-meta">
-    {dot && <span className={`uni-kind-dot uni-kind--${kind}`} aria-hidden="true" />}
-    <span className="uni-board-item-meta__text">
-      {getKindLabel(kind)}
-      {detail && <> · <span className={detailClassName}>{detail}</span></>}
-    </span>
+export const KindMeta = ({ kind, detail }) => (
+  <span className="uni-meta">
+    <span className="tone-dot" data-tone={getKindTone(kind)} aria-hidden="true" />
+    {getKindLabel(kind)}
+    {detail && <span>{detail}</span>}
   </span>
 );

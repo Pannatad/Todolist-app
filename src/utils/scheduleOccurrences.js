@@ -206,6 +206,15 @@ export const getScheduleOccurrenceStart = (item, targetDate) => {
     return occurrence;
 };
 
+// Occurrences as {item, start, end}, in the order they happen.
+export const toScheduleEntries = (occurrences) => occurrences
+    .map((item) => {
+        const start = item.displayTime ? new Date(item.displayTime) : new Date(item.startTime || item.start_time);
+        return { item, start, end: new Date(start.getTime() + (item.duration || 60) * 60000) };
+    })
+    .filter((entry) => !Number.isNaN(entry.start.getTime()))
+    .sort((left, right) => left.start - right.start);
+
 export const getScheduleItemsForDate = (items = [], targetDate) => (
     items
         .filter((item) => doesScheduleItemOccurOnDate(item, targetDate))

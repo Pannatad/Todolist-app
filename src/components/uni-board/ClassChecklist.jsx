@@ -16,9 +16,9 @@ export default function ClassChecklist({ course, kind, tasks, onEdit, onDelete, 
   );
   return (
     <section className="uni-classes-section" aria-labelledby={`class-section-${kind.value}`}>
-      <div className="uni-board-section-heading">
+      <div className="section-head">
         <div><h3 id={`class-section-${kind.value}`}>{kind.label}</h3>{kind.value === 'revision' && <p className="uni-classes-meta">{completed.length} of {total} completed</p>}</div>
-        <button type="button" className="uni-board-secondary-button" onClick={() => onEdit(kind.value)} aria-label={`Add ${kind.label.toLowerCase()}`}>Add</button>
+        <button type="button" className="uni-link-button" onClick={() => onEdit(kind.value)} aria-label={`Add ${kind.label.toLowerCase()}`}>Add</button>
       </div>
       {active.map((task) => row(task, false))}
       {!total && <p className="uni-classes-empty">{kind.value === 'revision' ? 'Add topics you want to revise.' : `Add ${kind.label.toLowerCase()} for this class.`}</p>}

@@ -376,7 +376,6 @@ const Garden = ({ tasks, onAddTask, onCompleteTask, onDeleteTask, onUpdateTask, 
     const unscheduledTasks = activeTasks
         .filter((task) => !task.deadline)
         .sort((a, b) => new Date(b.created_at || Number(b.id) || 0) - new Date(a.created_at || Number(a.id) || 0));
-    const weekTaskCount = Object.values(tasksByDay).reduce((total, dayTasks) => total + dayTasks.length, 0);
 
     const moveWeek = (amount) => setWeekStart((current) => addDays(current, amount * 7));
     const showCurrentWeek = () => setWeekStart(startOfWeek());
@@ -396,7 +395,7 @@ const Garden = ({ tasks, onAddTask, onCompleteTask, onDeleteTask, onUpdateTask, 
                 setNewChunkEstimate, setNewChunkTitle, setSelectedSubject,
                 setSortBy, setTaskView, showCurrentWeek, showRelativeDue, sortedTasks, sortBy,
                 saveTaskDetails, taskDraft, toggleChunkExpanded, uniqueSubjects, updateChunk, updateNestedSubtask, updateNestedDraft,
-                updateTaskDraft, visibleChunks, taskView, tasksByDay, unscheduledTasks, weekDays, weekStart, weekTaskCount,
+                updateTaskDraft, visibleChunks, taskView, tasksByDay, unscheduledTasks, weekDays,
                 moveWeek, overdueTasks, isCurrentWeek, toggleDueMode: () => setShowRelativeDue((shown) => !shown),
             }}
         />

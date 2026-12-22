@@ -1,46 +1,21 @@
-import { useState } from 'react';
-import {
-  CalendarDays,
-  ChevronDown,
-  CircleHelp,
-  ClipboardCheck,
-  ClipboardList,
-  Clock3,
-  CreditCard,
-  FileText,
-  GraduationCap,
-  Users,
-} from 'lucide-react';
+import { Fragment, useState } from 'react';
+import { ChevronDown } from 'lucide-react';
+import { DateLeaf } from '../../ui';
 import { AGENDA_KIND_OPTIONS, AGENDA_RANGE_OPTIONS } from './constants';
 import {
+  dayOffset,
   filterAgendaGroups,
   formatDayTitle,
   formatRelativeDay,
-  formatShortDate,
   formatTime,
+  getDayUrgency,
   getItemKind,
   getItemNotes,
-  getDayUrgency,
   isEndOfDay,
 } from './formatters';
 import { KindMeta, SectionHeading } from './SectionHeading';
 
-const AgendaItemIcon = ({ item }) => {
-  switch (getItemKind(item)) {
-    case 'task': return <ClipboardList size={15} />;
-    case 'payment': return <CreditCard size={15} />;
-    case 'registration': return <ClipboardCheck size={15} />;
-    case 'meeting': return <Users size={15} />;
-    case 'report': return <FileText size={15} />;
-    case 'deadline': return <Clock3 size={15} />;
-    case 'exam': return <GraduationCap size={15} />;
-    case 'quiz': return <CircleHelp size={15} />;
-    case 'event': return <CalendarDays size={15} />;
-    default: return <CalendarDays size={15} />;
-  }
-};
-
-const notesIdFor = (itemKey) => `uni-board-agenda-notes-${String(itemKey).replace(/[^a-z0-9_-]/gi, '-')}`;
+const notesIdFor = (itemKey) => `uni-agenda-notes-${String(itemKey).replace(/[^a-z0-9_-]/gi, '-')}`;
 
 const getNotesText = (item) => {
   const notes = getItemNotes(item);
@@ -48,29 +23,23 @@ const getNotesText = (item) => {
 };
 
 export const AgendaItemRow = ({ item, onSelect, isNotesOpen, onToggleNotes }) => {
-  const kind = getItemKind(item);
   const showTime = item.occursAt && !isEndOfDay(item.occursAt);
   const notesId = notesIdFor(item.key);
   const notes = getNotesText(item);
 
   return (
-    <div className={`uni-board-agenda-row${item.completed ? ' is-complete' : ''}${isNotesOpen ? ' is-notes-open' : ''}${notes ? ' has-notes' : ''}`}>
-      <button type="button" className="uni-board-agenda-row__main" onClick={() => onSelect(item)}>
-        <span className={`uni-board-agenda-row__marker uni-kind--${kind}`} aria-hidden="true">
-          <AgendaItemIcon item={item} />
-        </span>
-        <span className="uni-board-item-copy">
+    <div className={`uni-entry${item.completed ? ' is-complete' : ''}`}>
+      <button type="button" className="uni-entry__open" onClick={() => onSelect(item)}>
+        <span className="uni-copy">
           <strong>{item.title}</strong>
-          <KindMeta kind={kind} detail={item.subject || 'University'} dot={false} />
+          <KindMeta kind={getItemKind(item)} detail={item.subject || 'University'} />
         </span>
-        <span className={`uni-board-agenda-row__time${showTime ? '' : ' is-due'}`}>
-          {!item.occursAt ? 'Any time' : showTime ? formatTime(item.occursAt) : 'Due'}
-        </span>
+        <span className="uni-entry__time">{!item.occursAt ? 'Any time' : showTime ? formatTime(item.occursAt) : 'Due'}</span>
       </button>
       {notes && (
         <button
           type="button"
-          className={`uni-board-agenda-row__toggle${isNotesOpen ? ' is-open' : ''}`}
+          className="uni-entry__toggle"
           aria-label={`${isNotesOpen ? 'Hide' : 'Show'} notes for ${item.title}`}
           aria-expanded={isNotesOpen}
           aria-controls={notesId}
@@ -79,16 +48,12 @@ export const AgendaItemRow = ({ item, onSelect, isNotesOpen, onToggleNotes }) =>
           <ChevronDown size={18} aria-hidden="true" />
         </button>
       )}
-      {isNotesOpen && (
-        <div id={notesId} className="uni-board-agenda-row__details">
-          <span className="uni-board-agenda-row__details-label">Notes</span>
-          <p>{notes || 'No notes added.'}</p>
-        </div>
-      )}
+      {isNotesOpen && <p id={notesId} className="uni-entry__notes">{notes}</p>}
     </div>
   );
 };
 
+/** What is due, as calendar pages resting on one band. Empty days stretch it. */
 const Agenda = ({
   groups,
   onSelect,
@@ -113,9 +78,9 @@ const Agenda = ({
   };
 
   return (
-    <section className="uni-board-agenda" aria-labelledby="uni-board-agenda-title">
+    <section className="uni-agenda" aria-labelledby="uni-board-agenda-title">
       <SectionHeading id="uni-board-agenda-title" title="Agenda">
-        <div className="uni-board-agenda__filters">
+        <div className="uni-agenda__filters">
           <label className="pill-select">
             <span className="sr-only">Show type</span>
             <select value={kind} onChange={(event) => onKindChange(event.target.value)}>
@@ -133,34 +98,40 @@ const Agenda = ({
         </div>
       </SectionHeading>
       {isLoading ? <div className="uni-board-skeleton-list" aria-label="Loading agenda">{[1, 2, 3].map((row) => <span key={row} className="uni-board-skeleton-row" />)}</div> : visibleGroups.length > 0 ? (
-        <div className="uni-board-agenda-list">
-          {visibleGroups.map((group) => (
-            <div key={group.dateKey} className="uni-board-agenda-day">
-              <div className="uni-board-agenda-day__heading">
-                <h3>
-                  <span className="uni-board-agenda-day__title">{formatDayTitle(group.date)}</span>
-                  <span className="uni-board-agenda-day__date">{formatShortDate(group.date)}</span>
-                </h3>
-                <span className={`uni-due is-${getDayUrgency(group.date, now)}`}>
-                  {formatRelativeDay(group.date, now)}
-                </span>
-              </div>
-              <div className="ui-group uni-board-agenda-day__items">
-                {group.items.map((item) => (
-                  <AgendaItemRow
-                    key={item.key}
-                    item={item}
-                    onSelect={onSelect}
-                    isNotesOpen={expandedNotes.has(item.key)}
-                    onToggleNotes={toggleNotes}
-                  />
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
+        <ol className="day-band on-band" role="list">
+          {visibleGroups.map((group, index) => {
+            const empty = index ? dayOffset(group.date, visibleGroups[index - 1].date) - 1 : 0;
+            return (
+              <Fragment key={group.dateKey}>
+                {empty > 0 && (
+                  <li className="day-band__gap" style={{ '--empty': Math.min(empty, 7) }}>
+                    {kind === 'all' && empty > 1 ? `Nothing due for ${empty} days` : null}
+                  </li>
+                )}
+                <li className="day-band__day">
+                  <DateLeaf date={group.date} />
+                  <div className="day-band__body">
+                    <h3 className="day-band__title">
+                      {formatDayTitle(group.date)}
+                      <span className={`is-${getDayUrgency(group.date, now)}`}>{formatRelativeDay(group.date, now)}</span>
+                    </h3>
+                    {group.items.map((item) => (
+                      <AgendaItemRow
+                        key={item.key}
+                        item={item}
+                        onSelect={onSelect}
+                        isNotesOpen={expandedNotes.has(item.key)}
+                        onToggleNotes={toggleNotes}
+                      />
+                    ))}
+                  </div>
+                </li>
+              </Fragment>
+            );
+          })}
+        </ol>
       ) : (
-        <p className="ui-empty-card">
+        <p className="uni-quiet">
           {kind === 'all' ? 'Nothing due in this range.' : `No ${kindLabel.toLowerCase()} in this range.`}
         </p>
       )}

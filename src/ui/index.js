@@ -1,8 +1,11 @@
 export { Card } from './Card';
 export { Chip } from './Chip';
+export { DateLeaf } from './DateLeaf';
+export { HourDial } from './HourDial';
 export { ListRow } from './ListRow';
 export { MenuButton } from './MenuButton';
 export { BarButton, PageHeader } from './PageHeader';
+export { ProgressDial } from './ProgressDial';
 export { RowMenu } from './RowMenu';
 export { SegmentedControl } from './SegmentedControl';
 export { ShellContext, useShell } from './shell-context';
@@ -11,3 +14,5 @@ export { ToastProvider, toast } from './Toast';
 export { useToast } from './useToast';
 export { usePresence } from './usePresence';
 export { useMediaQuery } from './useMediaQuery';
+export { WeekBand } from './WeekBand';
+export { WeekNav } from './WeekNav';

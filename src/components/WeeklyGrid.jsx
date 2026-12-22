@@ -1,186 +1,102 @@
 import React, { useState } from 'react';
-import { motion as Motion } from 'framer-motion';
-import { CalendarDays, Check, ChevronLeft, ChevronRight, Lock } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useHabit } from '../context/HabitContext';
 import { toLocalDateKey } from '../utils/scheduleOccurrences';
 import { formatShortTimeValue, getCurrentTimeValue } from './habitValueUtils';
 import { SCORE_MAX } from './habitModalUtils';
 
+const getWeekDates = (offset) => {
+    const monday = new Date();
+    monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7) + (offset * 7));
+    return Array.from({ length: 7 }, (_, index) => {
+        const date = new Date(monday);
+        date.setDate(monday.getDate() + index);
+        return date;
+    });
+};
+
+const isScheduledOn = (habit, date) => habit.frequency === 'daily' || Boolean(habit.schedule_days?.includes(date.getDay()));
+
+/** What pressing a day does: check it, log the time, step the score, or meet the target. */
+const nextLog = (habit, log) => {
+    if (habit.type === 'score') {
+        const score = Number(log?.value) || 0;
+        return score >= SCORE_MAX ? [0, false] : [score + 1, true];
+    }
+    if (log?.completed) return [0, false];
+    if (habit.type === 'time') return [getCurrentTimeValue(), true];
+    return [habit.type === 'check' || habit.type === 'avoid' ? 1 : habit.target, true];
+};
+
+const describe = (habit, log) => {
+    if (!log?.completed) return 'not done';
+    if (habit.type === 'time') return `logged at ${formatShortTimeValue(log.value)}`;
+    if (habit.type === 'score') return `score ${log.value} of ${SCORE_MAX}`;
+    return 'done';
+};
+
 const WeeklyGrid = () => {
     const [weekOffset, setWeekOffset] = useState(0);
     const { habits, logHabit, getHabitLog, canLogHabitDate } = useHabit();
+    const weekDates = getWeekDates(weekOffset);
+    const todayKey = toLocalDateKey(new Date());
+    const short = (date) => date.toLocaleDateString([], { month: 'short', day: 'numeric' });
 
-    const getWeekDates = () => {
-        const today = new Date();
-        const startOfWeek = new Date(today);
-        startOfWeek.setDate(today.getDate() - today.getDay() + 1 + (weekOffset * 7));
-
-        return Array.from({ length: 7 }, (_, index) => {
-            const date = new Date(startOfWeek);
-            date.setDate(startOfWeek.getDate() + index);
-            return date;
-        });
-    };
-
-    const weekDates = getWeekDates();
-    const weekStart = weekDates[0];
-    const weekEnd = weekDates[6];
-
-    const formatDateRange = () => {
-        const options = { month: 'short', day: 'numeric' };
-        return `${weekStart.toLocaleDateString('en-US', options)} - ${weekEnd.toLocaleDateString('en-US', options)}`;
-    };
-
-    const isToday = (date) => date.toDateString() === new Date().toDateString();
-
-    const handleLog = (habitId, date, value, completed) => {
-        if (!canLogHabitDate(date)) return;
-
-        logHabit(habitId, toLocalDateKey(date), value, completed);
-    };
+    if (habits.length === 0) return <p className="habit-readonly">No habits yet.</p>;
 
     return (
-        <div className="habit-weekly">
-            <section className="habit-weekly__toolbar">
-                <div className="habit-weekly__toolbar-copy">
-                    <div className="habit-weekly__label">
-                        <span className="habit-weekly__icon">
-                                <CalendarDays size={16} strokeWidth={2.7} />
-                        </span>
-                        <span className="app-eyebrow">Weekly view</span>
-                    </div>
-                        <h2 className="app-section-title mt-2">{formatDateRange()}</h2>
+        <section className="habit-week" aria-labelledby="habit-week-heading">
+            <header className="section-head">
+                <h2 id="habit-week-heading">{weekOffset === 0 ? 'This week' : `${short(weekDates[0])} to ${short(weekDates[6])}`}</h2>
+                <div className="habit-week__nav">
+                    {weekOffset !== 0 && <button type="button" className="habit-link" onClick={() => setWeekOffset(0)}>This week</button>}
+                    <button type="button" onClick={() => setWeekOffset((week) => week - 1)} aria-label="Previous week"><ChevronLeft size={20} /></button>
+                    <button type="button" onClick={() => setWeekOffset((week) => week + 1)} disabled={weekOffset >= 0} aria-label="Next week"><ChevronRight size={20} /></button>
                 </div>
+            </header>
 
-                <div className="habit-weekly__controls">
-                    <button
-                        onClick={() => setWeekOffset((prev) => prev - 1)}
-                        className="habit-weekly__nav"
-                        aria-label="Previous week"
-                    >
-                        <ChevronLeft size={16} strokeWidth={2.7} />
-                    </button>
-                    {weekOffset !== 0 && (
-                        <button
-                            onClick={() => setWeekOffset(0)}
-                            className="habit-weekly__today"
-                        >
-                            This week
-                        </button>
-                    )}
-                    <button
-                        onClick={() => setWeekOffset((prev) => prev + 1)}
-                        disabled={weekOffset >= 0}
-                        className="habit-weekly__nav"
-                        aria-label="Next week"
-                    >
-                        <ChevronRight size={16} strokeWidth={2.7} />
-                    </button>
-                </div>
-            </section>
+            <div className="habit-week__days" aria-hidden="true">
+                {weekDates.map((date) => (
+                    <span key={date.toISOString()} className={toLocalDateKey(date) === todayKey ? 'is-today' : undefined}>
+                        {date.toLocaleDateString([], { weekday: 'short' })}
+                        <strong>{date.getDate()}</strong>
+                    </span>
+                ))}
+            </div>
 
-            <section className="habit-weekly__table-wrap">
-                <div className={`habit-weekly__table${habits.length === 0 ? ' is-empty' : ''}`}>
-                    <div className="habit-weekly__head-row">
-                        <div className="habit-weekly__habit-head">Habit</div>
-                    {weekDates.map((date) => (
-                        <div key={date.toISOString()} className={`habit-weekly__day-head${isToday(date) ? ' is-today' : ''}`}>
-                            <div className="habit-weekly__day-name">
-                                {date.toLocaleDateString('en-US', { weekday: 'short' })}
-                            </div>
-                            <div className="habit-weekly__day-number">
-                                {date.getDate()}
-                            </div>
+            {habits.map((habit) => {
+                const days = weekDates.map((date) => ({ date, log: getHabitLog(habit.id, date), scheduled: isScheduledOn(habit, date) }));
+                const scheduled = days.filter((day) => day.scheduled);
+                return (
+                    <div key={habit.id} className="habit-week__row" data-tone={habit.color || 'slate'}>
+                        <div className="habit-week__name">
+                            <h3>{habit.name}</h3>
+                            <span>{scheduled.filter((day) => day.log?.completed).length} of {scheduled.length}</span>
                         </div>
-                    ))}
+                        <div className="habit-week__run">
+                            {days.map(({ date, log, scheduled: planned }, index) => {
+                                const kept = Boolean(log?.completed);
+                                const editable = planned && canLogHabitDate(date);
+                                const day = date.toLocaleDateString([], { weekday: 'long' });
+                                const key = toLocalDateKey(date);
+                                const className = `habit-cell${kept ? ' is-kept' : ''}${kept && days[index - 1]?.log?.completed ? ' joins-before' : ''}${kept && days[index + 1]?.log?.completed ? ' joins-after' : ''}${!planned ? ' is-off' : ''}`;
+                                const mark = !kept ? null
+                                    : habit.type === 'time' ? formatShortTimeValue(log.value)
+                                        : habit.type === 'score' ? log.value : <Check size={16} strokeWidth={2.8} />;
+                                return (
+                                    <button key={key} type="button" className={className} disabled={!editable}
+                                        aria-label={`${habit.name}, ${day}: ${planned ? describe(habit, log) : 'not scheduled'}`}
+                                        title={!planned ? 'Not scheduled' : editable ? undefined : key > todayKey ? undefined : 'Only today and yesterday can be edited.'}
+                                        onClick={() => logHabit(habit.id, key, ...nextLog(habit, log))}>
+                                        <span>{mark}</span>
+                                    </button>
+                                );
+                            })}
+                        </div>
                     </div>
-
-                {habits.length === 0 ? (
-                    <div className="habit-weekly__empty">No habits created yet.</div>
-                ) : (
-                    habits.map((habit) => {
-                        return (
-                            <div key={habit.id} className="habit-weekly__row">
-                                <div className="habit-weekly__habit-cell">
-                                    <div className="habit-weekly__habit-icon">
-                                        <span>{habit.icon}</span>
-                                    </div>
-                                    <div className="habit-weekly__habit-copy">
-                                        <div className="habit-weekly__habit-name">{habit.name}</div>
-                                        <div className="habit-weekly__habit-frequency">{habit.frequency === 'daily' ? 'Daily' : 'Custom schedule'}</div>
-                                    </div>
-                                </div>
-
-                                {weekDates.map((date) => {
-                                    const isScheduled = habit.frequency === 'daily' || habit.schedule_days?.includes(date.getDay());
-                                    const log = getHabitLog(habit.id, date);
-                                    const isCompleted = log?.completed;
-                                    const scoreValue = Number(log?.value) || 0;
-                                    const isScoreHabit = habit.type === 'score';
-                                    const isTimeHabit = habit.type === 'time';
-                                    const isEditable = canLogHabitDate(date);
-
-                                    return (
-                                        <div key={`${habit.id}-${date.toISOString()}`} className={`habit-weekly__cell${isToday(date) ? ' is-today' : ''}`}>
-                                            {isScheduled ? (
-                                                <Motion.button
-                                                    whileHover={isEditable ? { scale: 1.04 } : undefined}
-                                                    whileTap={isEditable ? { scale: 0.96 } : undefined}
-                                                    onClick={() => {
-                                                        if (!isEditable) return;
-
-                                                        if (isTimeHabit) {
-                                                            handleLog(habit.id, date, isCompleted ? 0 : getCurrentTimeValue(), !isCompleted);
-                                                        } else if (isScoreHabit) {
-                                                            const nextScore = scoreValue >= SCORE_MAX ? 0 : scoreValue + 1;
-                                                            handleLog(habit.id, date, nextScore, nextScore > 0);
-                                                        } else if (habit.type === 'check') {
-                                                            handleLog(habit.id, date, isCompleted ? 0 : 1, !isCompleted);
-                                                        } else {
-                                                            const nextValue = isCompleted ? 0 : habit.target;
-                                                            handleLog(habit.id, date, nextValue, !isCompleted);
-                                                        }
-                                                    }}
-                                                    disabled={!isEditable}
-                                                    title={isTimeHabit
-                                                        ? (!isEditable
-                                                            ? 'Only today and yesterday can be edited.'
-                                                            : isCompleted ? `Logged at ${formatShortTimeValue(log?.value)}. Click to clear.` : 'Log the current time.')
-                                                        : isScoreHabit
-                                                            ? (scoreValue ? `Score ${scoreValue} of ${SCORE_MAX}. Click to change.` : `Set a score from 1 to ${SCORE_MAX}.`)
-                                                        : isEditable ? undefined : 'Only today and yesterday can be edited.'}
-                                                    aria-label={isTimeHabit
-                                                        ? `${habit.name}, ${isCompleted ? `logged at ${formatShortTimeValue(log?.value)}` : 'not logged'}`
-                                                        : isScoreHabit
-                                                        ? `${habit.name}, ${scoreValue ? `score ${scoreValue} of ${SCORE_MAX}` : 'not scored'}`
-                                                        : undefined}
-                                                    className={`habit-weekly__cell-button${isCompleted ? ' is-completed' : ''}${isScoreHabit ? ' is-score' : ''}${isTimeHabit ? ' is-time' : ''}${!isEditable ? ' is-locked' : ''}`}
-                                                >
-                                                    {isTimeHabit
-                                                        ? (isCompleted ? formatShortTimeValue(log?.value) : '–')
-                                                        : isScoreHabit
-                                                        ? (scoreValue || '–')
-                                                        : isCompleted
-                                                        ? <Check size={15} strokeWidth={3} />
-                                                        : isEditable
-                                                            ? <span className="text-xs font-black">+</span>
-                                                            : <Lock size={13} />}
-                                                </Motion.button>
-                                            ) : (
-                                                <div className="habit-weekly__cell-button is-unscheduled">
-                                                    -
-                                                </div>
-                                            )}
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                        );
-                    })
-                )}
-                </div>
-            </section>
-        </div>
+                );
+            })}
+        </section>
     );
 };
 

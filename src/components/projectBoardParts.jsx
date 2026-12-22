@@ -1,30 +1,23 @@
-import React from 'react';
-import { RowMenu, Sheet } from '../ui';
-import {
-    Check,
-    ChevronRight,
-    Edit3,
-    Loader2,
-    Map,
-    Pin,
-    PinOff,
-    Trash2,
-} from 'lucide-react';
+import { Check, Edit3, Loader2, Map, Pin, PinOff, Plus, Trash2 } from 'lucide-react';
+import { ProgressDial, RowMenu, Sheet } from '../ui';
+import ProjectStages from './ProjectStages';
 import {
     CATEGORIES,
     formatDeadlineStatus,
-    getCategoryIcon,
+    getDaysUntil,
     getPhaseStats,
     getProjectDeadline,
     getProjectStats,
+    getProjectTone,
     getSortedPhases,
+    getStageSummaries,
     isTaskDone,
 } from './projectBoardUtils';
 
 // Menu actions reuse handlers written for click events.
 const menuEvent = { stopPropagation: () => {} };
 
-const ProjectTreeCard = ({
+const ProjectRow = ({
     project,
     activePhaseId,
     onOpenBoard,
@@ -36,24 +29,28 @@ const ProjectTreeCard = ({
     onDeleteProject
 }) => {
     const stats = getProjectStats(project);
-    const phases = getSortedPhases(project);
-    const CategoryIcon = getCategoryIcon(project.category);
-    const deadline = getProjectDeadline(project);
+    const tone = getProjectTone(project);
+    const finished = project.status === 'completed';
+    const deadline = finished ? null : getProjectDeadline(project);
+    const activePhase = getSortedPhases(project).find((phase) => phase.id === activePhaseId);
+    const progress = finished ? 100 : stats.progress;
 
     return (
-        <article className="project-card">
-            <div className="project-card__header">
-                <button type="button" onClick={() => onOpenBoard(project.id)} className="project-card__identity">
-                    <span className="project-card__icon" aria-hidden="true">
-                        {React.createElement(CategoryIcon, { size: 18 })}
-                    </span>
-                    <span className="project-card__copy">
-                        <span className="project-card__title">
+        <article className={`project${finished ? ' is-finished' : ''}`}>
+            <div className="project__head">
+                <button type="button" onClick={() => onOpenBoard(project.id)} className="project__open">
+                    <ProgressDial value={progress / 100} tone={tone}>
+                        {finished ? <Check strokeWidth={2.8} /> : <span>{progress}<small>%</small></span>}
+                    </ProgressDial>
+                    <span className="project__copy">
+                        <strong>
                             {project.title}
-                            {project.isPinned && <Pin size={13} className="project-card__pin" aria-label="Pinned" />}
-                        </span>
-                        <span className="project-card__meta">
-                            {project.category || 'General'} · {stats.remaining} open · {formatDeadlineStatus(deadline)}
+                            {project.isPinned && <Pin size={12} fill="currentColor" aria-label="Pinned" />}
+                        </strong>
+                        <span className="project__meta">
+                            <span>{finished ? 'Finished' : stats.total === 0 ? 'No tasks yet' : stats.remaining === 0 ? 'All tasks done' : `${stats.remaining} open`}</span>
+                            {deadline && <span className={getDaysUntil(deadline) < 0 ? 'is-late' : undefined}>{formatDeadlineStatus(deadline)}</span>}
+                            <span>{project.category || 'General'}</span>
                         </span>
                     </span>
                 </button>
@@ -62,51 +59,26 @@ const ProjectTreeCard = ({
                     items={[
                         { label: 'Edit Plan', icon: Edit3, onSelect: () => onEditProject(menuEvent, project) },
                         { label: 'Mind Map', icon: Map, onSelect: () => onOpenMindMap(project.id) },
-                        { label: project.status === 'completed' ? 'Mark Active' : 'Mark Complete', icon: Check, onSelect: () => onCompleteProject(menuEvent, project.id) },
+                        { label: finished ? 'Mark Active' : 'Mark Complete', icon: Check, onSelect: () => onCompleteProject(menuEvent, project.id) },
                         { label: project.isPinned ? 'Unpin' : 'Pin', icon: project.isPinned ? PinOff : Pin, onSelect: () => onPinProject(menuEvent, project.id) },
                         { label: 'Delete', icon: Trash2, destructive: true, onSelect: () => onDeleteProject(menuEvent, project.id) },
                     ]}
                 />
             </div>
 
-            {phases.length > 0 && (
-                <div className="project-card__phases">
-                    {phases.map((phase, index) => {
-                        const phaseStats = getPhaseStats(project, phase);
-                        const isOpen = activePhaseId === phase.id;
-
-                        return (
-                            <div key={phase.id} className="project-phase">
-                                <button
-                                    type="button"
-                                    onClick={(event) => onTogglePhase(event, project.id, phase.id)}
-                                    className="project-phase__row"
-                                    aria-expanded={isOpen}
-                                >
-                                    <span className="project-phase__index">{index + 1}</span>
-                                    <span className="project-phase__copy">
-                                        <span className="project-phase__name">{phase.name}</span>
-                                        <span className="project-phase__meta">
-                                            {phaseStats.completed}/{phaseStats.tasks.length} tasks · {formatDeadlineStatus(phase.deadline)}
-                                        </span>
-                                    </span>
-                                    <span className="project-phase__progress">{phaseStats.progress}%</span>
-                                    <ChevronRight size={16} className={`project-phase__chevron${isOpen ? ' is-open' : ''}`} aria-hidden="true" />
-                                </button>
-
-                                {isOpen && (
-                                    <StageTaskBranch
-                                        project={project}
-                                        phase={phase}
-                                        tasks={phaseStats.tasks}
-                                        onOpenBoard={onOpenBoard}
-                                    />
-                                )}
-                            </div>
-                        );
-                    })}
-                </div>
-            )}
+            <div className="project__plan">
+                <ProjectStages
+                    label={`Stages of ${project.title}`}
+                    stages={getStageSummaries(project)}
+                    activeId={activePhaseId}
+                    onSelect={(phaseId) => onTogglePhase(menuEvent, project.id, phaseId)}
+                    tone={tone}
+                >
+                    {activePhase ? (
+                        <StageTaskBranch key={activePhase.id} project={project} phase={activePhase} tasks={getPhaseStats(project, activePhase).tasks} onOpenBoard={onOpenBoard} />
+                    ) : null}
+                </ProjectStages>
+            </div>
         </article>
     );
 };
@@ -121,7 +93,7 @@ const StageTaskBranch = ({ project, phase, tasks, onOpenBoard }) => {
     return (
         <div className="project-branch">
             {sortedTasks.length > 0 ? (
-                sortedTasks.slice(0, 5).map((task) => {
+                sortedTasks.slice(0, 6).map((task) => {
                     const done = isTaskDone(task, project);
 
                     return (
@@ -139,9 +111,9 @@ const StageTaskBranch = ({ project, phase, tasks, onOpenBoard }) => {
             ) : (
                 <p className="project-branch__empty">No tasks yet.</p>
             )}
-            {sortedTasks.length > 5 && (
-                <button type="button" onClick={() => onOpenBoard(project.id, phase.id)} className="ui-text-button project-branch__more">
-                    {sortedTasks.length - 5} more
+            {sortedTasks.length > 6 && (
+                <button type="button" onClick={() => onOpenBoard(project.id, phase.id)} className="project-branch__more">
+                    {sortedTasks.length - 6} more
                 </button>
             )}
         </div>
@@ -150,6 +122,7 @@ const StageTaskBranch = ({ project, phase, tasks, onOpenBoard }) => {
 
 const EmptyProjectMap = ({ onCreateManual, onCreateAI }) => (
     <div className="project-empty">
+        <ProgressDial><Plus strokeWidth={2} /></ProgressDial>
         <h3>No projects yet</h3>
         <button type="button" onClick={onCreateManual} className="ui-button ui-button--accent">New Project</button>
         <button type="button" onClick={onCreateAI} className="ui-text-button">Plan with the agent</button>
@@ -255,5 +228,5 @@ const AIProjectModal = ({ open = true, prompt, setPrompt, category, setCategory,
     </Sheet>
 );
 
-export { AIProjectModal, EmptyProjectMap, ProjectPlanModal, ProjectTreeCard };
+export { AIProjectModal, EmptyProjectMap, ProjectPlanModal, ProjectRow };
 

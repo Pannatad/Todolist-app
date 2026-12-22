@@ -1,5 +1,5 @@
-import { DEFAULT_SEED_DURATION_DAYS } from '../constants/habitSeeds';
-import { toLocalDateKey } from '../utils/scheduleOccurrences';
+import { DEFAULT_SEED_DURATION_DAYS } from '../constants/habitSeeds.js';
+import { toLocalDateKey } from '../utils/scheduleOccurrences.js';
 
 const startOfDay = (date) => {
     const normalized = new Date(date);
@@ -79,10 +79,10 @@ const buildCompletedDatesByHabit = (logsMap) => {
 const calculateHabitStreak = (habit, logsMap) => {
     if (!habit) return { current: 0, best: 0 };
 
-    let currentStreak = 0;
-    let bestStreak = 0;
-    let tempStreak = 0;
-
+    let current = 0;
+    let best = 0;
+    let run = 0;
+    let unbroken = true;
     const today = startOfDay(new Date());
 
     for (let index = 0; index < 365; index += 1) {
@@ -91,23 +91,18 @@ const calculateHabitStreak = (habit, logsMap) => {
 
         if (!isHabitScheduledOnDate(habit, checkDate)) continue;
 
-        const log = getHabitLogFromMap(logsMap, habit.id, checkDate);
-        if (log?.completed) {
-            tempStreak += 1;
-            if (index === 0 || currentStreak > 0) {
-                currentStreak = tempStreak;
-            }
-            bestStreak = Math.max(bestStreak, tempStreak);
-            continue;
-        }
-
-        if (index > 0) {
-            tempStreak = 0;
-            if (currentStreak > 0) currentStreak = 0;
+        if (getHabitLogFromMap(logsMap, habit.id, checkDate)?.completed) {
+            run += 1;
+            best = Math.max(best, run);
+            if (unbroken) current = run;
+        } else if (index > 0) {
+            // Today can still be done, so only an earlier miss ends the run.
+            run = 0;
+            unbroken = false;
         }
     }
 
-    return { current: currentStreak, best: bestStreak };
+    return { current, best };
 };
 
 const decorateHabit = (habit, logsMap, completedDatesByHabit, todayKey) => {

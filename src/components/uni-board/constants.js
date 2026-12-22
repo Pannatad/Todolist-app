@@ -38,6 +38,14 @@ export const AGENDA_KIND_OPTIONS = [
 
 export const KIND_LABELS = Object.fromEntries(ALL_KINDS.map((kind) => [kind.value, kind.label]));
 
+// One soft hue per kind, for its dot and its countdown.
+const KIND_TONES = {
+  exam: 'red', quiz: 'amber', event: 'blue', task: 'indigo', deadline: 'purple',
+  report: 'teal', payment: 'rose', registration: 'emerald', meeting: 'cyan',
+};
+
+export const getKindTone = (kind) => KIND_TONES[kind] || 'slate';
+
 export const getKindLabel = (kind) => KIND_LABELS[kind] || 'University item';
 
 export const isScheduleKind = (kind) => SCHEDULE_KINDS.some((option) => option.value === kind);

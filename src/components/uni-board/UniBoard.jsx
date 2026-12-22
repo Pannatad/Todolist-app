@@ -11,12 +11,13 @@ import ActionPanel from './ActionPanel';
 import ClassScheduleSheet from './ClassScheduleSheet';
 import { AGENDA_RANGE_OPTIONS } from './constants';
 import DetailsSheet from './DetailsSheet';
+import { formatRelativeDay, getItemKind, getUrgency } from './formatters';
 import Links from './Links';
-import MilestoneTimeline from './MilestoneTimeline';
+import Milestones from './Milestones';
 import QuickAdd from './QuickAdd';
 import { isClassScheduleItem, withUniversityScheduleDefaults } from './classSchedule';
-import { confirmAction } from '../../utils/confirm';
 import './uni-board.css';
+import './overview.css';
 import Classes from './Classes';
 import { useClasses } from './useClasses';
 
@@ -45,6 +46,8 @@ const UniBoard = () => {
   const [agendaRange, setAgendaRange] = useState('14');
   const [agendaKind, setAgendaKind] = useState('all');
   const [view, setView] = useState('overview');
+  // The class schedule puts its add and options buttons in the page header.
+  const [scheduleActionsSlot, setScheduleActionsSlot] = useState(null);
   const [classSheetOpen, setClassSheetOpen] = useState(false);
 
   useEffect(() => {
@@ -100,16 +103,6 @@ const UniBoard = () => {
     }
   };
 
-  const handleDeleteItem = async (item) => {
-    if (!confirmAction(`Delete “${item.title}”? This cannot be undone.`)) return;
-    try {
-      if (item.source === 'schedule') await deleteScheduleItem(item.id);
-      else await deleteTask(item.id);
-    } catch (error) {
-      toast(error?.message || 'Could not delete this university item.', { tone: 'error' });
-    }
-  };
-
   const handleRetry = async () => {
     try {
       await refreshData();
@@ -118,22 +111,33 @@ const UniBoard = () => {
     }
   };
 
+  const overdue = outstandingTasks.filter((item) => getUrgency(item.occursAt, now) === 'overdue').length;
+  const nextExam = assessments.find((item) => getItemKind(item) === 'exam');
+  const summary = [
+    overdue > 0 && `${overdue} overdue`,
+    nextExam && `next exam ${formatRelativeDay(nextExam.occursAt, now).toLowerCase()}`,
+  ].filter(Boolean).join(', ').replace(/^next/, 'Next') || (isLoading ? '' : `${outstandingTasks.length || 'No'} open task${outstandingTasks.length === 1 ? '' : 's'}`);
+
   return (
     <div className="uni-board">
       <PageHeader
-        title="Uni"
+        title="University"
+        subtitle={summary}
         actions={view === 'overview' ? (
           <>
             <AgentAdd addTask={addTask} addScheduleItem={addScheduleItem} subjects={knownSubjects} />
             <QuickAdd addTask={addTask} addScheduleItem={addScheduleItem} />
           </>
         ) : view === 'class-schedule' ? (
-          <BarButton icon={Settings2} label="Manage classes" onClick={() => setClassSheetOpen(true)} />
+          <>
+            <BarButton icon={Settings2} label="Manage classes" onClick={() => setClassSheetOpen(true)} />
+            <span ref={setScheduleActionsSlot} className="nav-bar__slot" />
+          </>
         ) : null}
       />
 
       <SegmentedControl
-        className="uni-board-view-tabs"
+        className="page-segments"
         items={[
           { id: 'overview', label: 'Overview', controls: 'uni-board-overview' },
           { id: 'classes', label: 'Classes', controls: 'uni-board-classes' },
@@ -153,12 +157,12 @@ const UniBoard = () => {
       )}
 
       {view === 'overview' ? (
-        <div id="uni-board-overview" role="tabpanel" aria-label="University overview">
-          <div className="uni-board-main-grid">
+        <div id="uni-board-overview" className="uni-overview" role="tabpanel" aria-label="University overview">
+          <Milestones items={milestones} onSelect={setSelectedItem} now={now} />
+          <div className="uni-columns">
             <Agenda
               groups={agendaGroups}
               onSelect={setSelectedItem}
-              onDelete={handleDeleteItem}
               isLoading={isLoading}
               now={now}
               range={agendaRange}
@@ -166,20 +170,16 @@ const UniBoard = () => {
               kind={agendaKind}
               onKindChange={setAgendaKind}
             />
-            <div className="uni-board-side">
-              <ActionPanel
-                tasks={outstandingTasks}
-                assessments={assessments}
-                selectedView={actionView}
-                onViewChange={setActionView}
-                onSelect={setSelectedItem}
-                onDelete={handleDeleteItem}
-                onComplete={handleComplete}
-                isLoading={isLoading}
-                now={now}
-              />
-              <MilestoneTimeline items={milestones} onSelect={setSelectedItem} onDelete={handleDeleteItem} now={now} />
-            </div>
+            <ActionPanel
+              tasks={outstandingTasks}
+              assessments={assessments}
+              selectedView={actionView}
+              onViewChange={setActionView}
+              onSelect={setSelectedItem}
+              onComplete={handleComplete}
+              isLoading={isLoading}
+              now={now}
+            />
           </div>
 
           <Links />
@@ -194,6 +194,7 @@ const UniBoard = () => {
             onAddEvent={addClassScheduleItem}
             onUpdateEvent={updateScheduleItem}
             onDeleteEvent={deleteScheduleItem}
+            actionsSlot={scheduleActionsSlot}
           />
         </section>
       )}

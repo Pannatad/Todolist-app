@@ -1,28 +1,19 @@
 import { useEffect, useState } from 'react';
-import { ChevronDown, ChevronLeft, ChevronRight, ListFilter, Search } from 'lucide-react';
-import { MenuButton, PageHeader, SegmentedControl, Sheet } from '../ui';
+import { ChevronDown, ListFilter, Search, X } from 'lucide-react';
+import { MenuButton, PageHeader, SegmentedControl, Sheet, WeekNav } from '../ui';
 import FocusTimer from './FocusTimer';
 import TaskInput from './TaskInput';
+import TaskWeek from './TaskWeek';
 import { TaskListRow } from './gardenTaskRows';
 import GardenSidebar from './GardenSidebar';
 import { useDayPlans } from '../context/DayPlanContext';
 import { updateTopTask } from '../utils/dayPlan';
 import { getTaskChunkEstimate } from '../utils/taskState';
 import { toLocalDateKey } from '../utils/scheduleOccurrences';
+import { formatWeekRange } from '../utils/weekRange';
 import { toast } from '../ui/Toast';
+import { describeDue } from './taskDueFormat';
 import './tasks.css';
-
-const formatWeekLabel = (weekDays) => {
-    const first = weekDays[0];
-    const last = weekDays[weekDays.length - 1];
-    const firstLabel = first.toLocaleDateString([], { month: 'short', day: 'numeric' });
-    const lastLabel = first.getMonth() === last.getMonth()
-        ? String(last.getDate())
-        : last.toLocaleDateString([], { month: 'short', day: 'numeric' });
-    return `${firstLabel} – ${lastLabel}`;
-};
-
-const localKey = (day) => `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
 
 const SORT_OPTIONS = [
     { id: 'deadline', label: 'Due Date' },
@@ -33,7 +24,7 @@ const SORT_OPTIONS = [
 const GardenContent = ({ view }) => {
     const [query, setQuery] = useState('');
     const [completedOpen, setCompletedOpen] = useState(false);
-    const { completedTasks, existingSubjects, focusTask, handleSelectTask, isCurrentWeek, moveWeek, onAddTask, onCompleteTask, onDeleteTask, onRequestAIHelp, onRestoreTask, onUpdateTask, overdueTasks, selectedSubject, selectedTask, selectedTaskId, setFocusTask, setSelectedSubject, setSortBy, setTaskView, showCurrentWeek, showRelativeDue, sortedTasks, sortBy, taskView, tasksByDay, toggleDueMode, uniqueSubjects, unscheduledTasks, weekDays, weekTaskCount } = view;
+    const { activeTasks, completedTasks, existingSubjects, focusTask, handleSelectTask, isCurrentWeek, moveWeek, onAddTask, onCompleteTask, onDeleteTask, onRequestAIHelp, onRestoreTask, onUpdateTask, overdueTasks, selectedSubject, selectedTask, setFocusTask, setSelectedSubject, setSortBy, setTaskView, showCurrentWeek, showRelativeDue, sortedTasks, sortBy, taskView, tasksByDay, toggleDueMode, uniqueSubjects, unscheduledTasks, weekDays } = view;
 
     const filterSections = [
         {
@@ -78,10 +69,10 @@ const GardenContent = ({ view }) => {
             window.removeEventListener('focus', refresh);
         };
     }, []);
-    const todayKey = localKey(today);
+    const todayKey = toLocalDateKey(today);
     const tomorrow = new Date(today);
     tomorrow.setDate(today.getDate() + 1);
-    const tomorrowKey = localKey(tomorrow);
+    const tomorrowKey = toLocalDateKey(tomorrow);
     const priorities = getPlan(todayKey).topTasks;
     const pin = task => {
         const index = priorities.findIndex(slot => !slot.title.trim() && !slot.subtasks.length);
@@ -126,10 +117,11 @@ const GardenContent = ({ view }) => {
         onStartFocus: setFocusTask,
     };
 
-    const renderGroup = (tasks, dueMode, extraClass = '') => (
-        <div className={`ui-group task-list ${extraClass}`.trim()}>
+    const renderRows = (tasks, dueMode, isCompleted = false) => (
+        <div className="task-rows">
             {tasks.map((task) => (
-                <TaskListRow key={task.id} task={task} pinned={priorities.some(slot => slot.taskId === task.id)} isSelected={String(selectedTaskId) === String(task.id)} dueMode={dueMode} {...rowProps} />
+                <TaskListRow key={task.id} task={task} isCompleted={isCompleted} dueMode={dueMode}
+                    pinned={priorities.some(slot => slot.taskId === task.id)} {...rowProps} />
             ))}
         </div>
     );
@@ -154,115 +146,83 @@ const GardenContent = ({ view }) => {
             Number(b.id === recent) - Number(a.id === recent) ||
             String(b.created_at || '').localeCompare(String(a.created_at || ''))) : items;
         return (
-            <section key={label} className="task-section" data-group={label}>
-                <h2>
+            <section key={label} className="task-section">
+                <h2 className="task-section__title">
                     <button type="button" aria-expanded={Boolean(open)} disabled={Boolean(term)}
                         onClick={() => setCollapsed(current => ({ ...current, [label]: !current[label] }))}>
                         {label} <span>{items.length}</span><ChevronDown size={16} aria-hidden="true" />
                     </button>
                 </h2>
-                {open && renderGroup(rows, showRelativeDue ? 'relative' : ['Today', 'Tomorrow'].includes(label) ? 'time' : 'date')}
+                {open && (
+                    <div className="check-band on-band">
+                        {renderRows(rows, showRelativeDue ? 'relative' : ['Today', 'Tomorrow'].includes(label) ? 'time' : 'date')}
+                    </div>
+                )}
             </section>
         );
     };
 
     const completed = visibleCompleted.length > 0 && (
-        <div className="completed-disclosure">
-            <button type="button" className="ui-text-button" onClick={() => setCompletedOpen((open) => !open)} aria-expanded={completedOpen}>
-                {completedOpen ? 'Hide Completed' : `Show Completed (${visibleCompleted.length})`}
-            </button>
-            {completedOpen && (
-                <div className="ui-group task-list">
-                    {visibleCompleted.map((task) => <TaskListRow key={task.id} task={task} isCompleted dueMode="date" {...rowProps} />)}
-                </div>
-            )}
-        </div>
+        <section className="task-section task-completed">
+            <h2 className="task-section__title">
+                <button type="button" aria-expanded={completedOpen} onClick={() => setCompletedOpen((open) => !open)}>
+                    Completed <span>{visibleCompleted.length}</span><ChevronDown size={16} aria-hidden="true" />
+                </button>
+            </h2>
+            {completedOpen && <div className="check-band on-band">{renderRows(visibleCompleted, 'date', true)}</div>}
+        </section>
     );
 
     const list = <>
         <div className={`task-columns${groups.has('Inbox') && groups.size > 1 ? ' has-inbox' : ''}`}>
             <div>{['Today', 'Overdue', 'Tomorrow', 'Upcoming', 'Open tasks'].map(section)}</div>
-            {section('Inbox')}
+            {groups.has('Inbox') && <div>{section('Inbox')}</div>}
         </div>
         {!visibleTasks.length && <div className="task-empty">
             <strong>{term ? 'No open tasks match your search' : selectedSubject === 'all' ? 'No open tasks' : 'No open tasks in this category'}</strong>
-            {term ? <button className="ui-text-button" onClick={() => setQuery('')}>Clear search</button> : <span>Add a task above to get started.</span>}
+            {term ? <button type="button" className="ui-text-button" onClick={() => setQuery('')}>Clear search</button> : <span>Add a task above to get started.</span>}
         </div>}
         {completed}
     </>;
 
-    const agenda = <>
-        <div className="task-week-nav" aria-label="Week navigation">
-            <h2 className="task-week-nav__range">{formatWeekLabel(weekDays)}</h2>
-            <div className="task-week-nav__actions">
-                {!isCurrentWeek && <button type="button" className="ui-text-button" onClick={showCurrentWeek}>Today</button>}
-                <button type="button" className="ui-round-button" onClick={() => moveWeek(-1)} aria-label="Previous week"><ChevronLeft size={19} strokeWidth={2.3} aria-hidden="true" /></button>
-                <button type="button" className="ui-round-button" onClick={() => moveWeek(1)} aria-label="Next week"><ChevronRight size={19} strokeWidth={2.3} aria-hidden="true" /></button>
-            </div>
-        </div>
-        {overdueTasks.length > 0 && (
-            <section className="task-day" aria-labelledby="task-day-overdue">
-                <div className="ui-section-title task-day__title is-overdue">
-                    <h2 id="task-day-overdue">Overdue</h2>
-                    <span>{overdueTasks.length}</span>
-                </div>
-                {renderGroup(overdueTasks, 'date')}
-            </section>
-        )}
-        {weekTaskCount === 0 && overdueTasks.length === 0 && (
-            <div className="ui-group task-empty"><strong>Nothing due this week</strong><span>Tasks with a date in this week show up here.</span></div>
-        )}
-        {weekDays.map((day) => {
-            const key = localKey(day);
-            const dayTasks = tasksByDay[key] || [];
-            if (dayTasks.length === 0) return null;
-            const isToday = day.toDateString() === today.toDateString();
-            const tomorrow = new Date(today);
-            tomorrow.setDate(today.getDate() + 1);
-            const relative = isToday ? 'Today' : day.toDateString() === tomorrow.toDateString() ? 'Tomorrow' : null;
-            return (
-                <section key={key} className="task-day" aria-labelledby={`task-day-${key}`}>
-                    <div className={`ui-section-title task-day__title${isToday ? ' is-today' : ''}`}>
-                        <h2 id={`task-day-${key}`}>
-                            {relative && <span className="task-day__relative">{relative}</span>}
-                            {`${day.toLocaleDateString([], { weekday: 'long' })}, ${day.toLocaleDateString([], { month: 'short', day: 'numeric' })}`}
-                        </h2>
-                        <span>{dayTasks.length}</span>
-                    </div>
-                    {renderGroup(dayTasks, 'time')}
-                </section>
-            );
-        })}
-        {unscheduledTasks.length > 0 && (
-            <section className="task-day" aria-labelledby="task-unscheduled-title">
-                <div className="ui-section-title task-day__title">
-                    <h2 id="task-unscheduled-title">No Date</h2>
-                    <span>{unscheduledTasks.length}</span>
-                </div>
-                {renderGroup(unscheduledTasks, 'date')}
-            </section>
-        )}
-        {isCurrentWeek && completed}
-    </>;
+    const late = activeTasks.filter(task => describeDue(task.deadline, { now: today })?.isLate).length;
+    const dueToday = activeTasks.filter(task => toLocalDateKey(task.deadline) === todayKey).length;
+    const summary = !activeTasks.length ? 'Nothing open' : [
+        `${activeTasks.length} open`,
+        dueToday > 0 && `${dueToday} due today`,
+        late > 0 && `${late} late`,
+    ].filter(Boolean).join(', ');
 
     return <div className="task-workbench">
         <PageHeader
             title="Tasks"
+            subtitle={summary}
             actions={<MenuButton icon={ListFilter} label="Filter tasks" sections={filterSections} active={selectedSubject !== 'all'} />}
         />
         <TaskInput onAdd={capture} existingSubjects={existingSubjects} />
-        <div className="task-toolbar">
+        <div className="page-bar task-toolbar">
             <SegmentedControl ariaLabel="Task view" value={taskView} onChange={setTaskView}
-                className="task-view-segments" items={[{ id: 'list', label: 'List' }, { id: 'week', label: 'Week' }]} />
-            {taskView === 'list' && <label className="task-search">
-                <Search size={16} aria-hidden="true" />
-                <input type="search" aria-label="Search tasks" placeholder="Search tasks" value={query} onChange={event => setQuery(event.target.value)} />
-            </label>}
+                className="page-segments" items={[{ id: 'list', label: 'List' }, { id: 'week', label: 'Week' }]} />
+            {taskView === 'list' ? (
+                <label className="pill-search">
+                    <Search size={16} aria-hidden="true" />
+                    <input type="search" aria-label="Search tasks" placeholder="Search tasks" value={query} onChange={event => setQuery(event.target.value)} />
+                </label>
+            ) : (
+                <WeekNav label={formatWeekRange(weekDays, today)} onMove={moveWeek} onToday={isCurrentWeek ? null : showCurrentWeek} />
+            )}
         </div>
-        {selectedSubject !== 'all' && <button className="ui-text-button" onClick={() => setSelectedSubject('all')} aria-label={`Clear category filter: ${selectedSubject}`}>{selectedSubject} ×</button>}
-        <div className="task-layout">
-            <main id={taskView === 'week' ? 'task-week-view' : 'task-list-view'}>{taskView === 'week' ? agenda : list}</main>
-        </div>
+        {selectedSubject !== 'all' && (
+            <button type="button" className="task-filter" onClick={() => setSelectedSubject('all')} aria-label={`Clear category filter: ${selectedSubject}`}>
+                {selectedSubject}<X size={14} strokeWidth={2.4} aria-hidden="true" />
+            </button>
+        )}
+        <main id={taskView === 'week' ? 'task-week-view' : 'task-list-view'}>
+            {taskView === 'week' ? <>
+                <TaskWeek weekDays={weekDays} tasksByDay={tasksByDay} overdueTasks={overdueTasks} unscheduledTasks={unscheduledTasks} today={today} renderRows={renderRows} />
+                {isCurrentWeek && completed}
+            </> : list}
+        </main>
         <Sheet open={Boolean(selectedTask)} onClose={view.clearSelectedTask} title="Details">{selectedTask && <GardenSidebar view={view} />}</Sheet>
         <Sheet open={Boolean(focusTask)} onClose={() => setFocusTask(null)} title="Focus">
             {focusTask && <FocusTimer task={focusTask} onComplete={(minutes) => { const sessions = Array.isArray(focusTask.focus_sessions) ? focusTask.focus_sessions : []; onUpdateTask(focusTask.id, { focus_sessions: [...sessions, { minutes, endedAt: new Date().toISOString() }] }); setFocusTask(null); }} />}

@@ -39,6 +39,7 @@ const WorkTree = ({
     tasks,
     project,
     columns,
+    tone,
     onAddTask,
     onEditTask,
     onDeleteTask,
@@ -49,9 +50,8 @@ const WorkTree = ({
     canDeleteWorkTree
 }) => (
     <section className="project-worktree" aria-label={column.title}>
-        <div className="ui-section-title project-worktree__title">
+        <header className="section-head project-worktree__title">
             <h3>{column.title}</h3>
-            <span>{tasks.length}</span>
             <RowMenu
                 label={`Actions for ${column.title}`}
                 items={[
@@ -60,9 +60,9 @@ const WorkTree = ({
                     ...(canDeleteWorkTree ? [{ label: 'Delete', icon: Trash2, destructive: true, onSelect: () => onDeleteWorkTree(column) }] : []),
                 ]}
             />
-        </div>
+        </header>
 
-        <div className="ui-group project-worktree__list">
+        <div className="check-band on-band" data-tone={tone}>
             {tasks.map((task) => (
                 <WorkTreeTask
                     key={task.id}
@@ -76,9 +76,9 @@ const WorkTree = ({
                     onMoveTask={onMoveTask}
                 />
             ))}
-            <button type="button" className="project-worktree__add" onClick={() => onAddTask(column.id)}>
-                <span aria-hidden="true"><Plus size={14} strokeWidth={2.8} /></span>
-                Add Task
+            <button type="button" className="check-band__add" onClick={() => onAddTask(column.id)}>
+                <span aria-hidden="true"><Plus size={16} strokeWidth={2.4} /></span>
+                Add task
             </button>
         </div>
     </section>
@@ -113,7 +113,8 @@ const WorkTreeTask = ({
             <button type="button" onClick={() => onEditTask(task)} className="project-task__body">
                 <span className="project-task__title">{task.title}</span>
                 <span className="project-task__meta">
-                    {[task.priority || 'Medium', task.description].filter(Boolean).join(' · ')}
+                    <span>{task.priority || 'Medium'}</span>
+                    {task.description && <span>{task.description}</span>}
                 </span>
             </button>
             <RowMenu

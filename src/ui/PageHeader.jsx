@@ -63,7 +63,7 @@ export const PageHeader = ({ title, eyebrow, subtitle, actions = null, showAccou
           </div>
         </div>
       </div>
-      <header className="large-title">
+      <header className="large-title" data-pushed={onBack ? 'true' : undefined}>
         {eyebrow && <p className="large-title__eyebrow">{eyebrow}</p>}
         <div className="large-title__row">
           <h1 ref={titleRef} className="large-title__text">{title}</h1>

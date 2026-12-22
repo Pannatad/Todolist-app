@@ -16,8 +16,11 @@ const getDoneColumn = (project, phaseId) => (
 );
 
 const isTaskDone = (task, project) => {
-    const doneColumn = getDoneColumn(project, task.phaseId);
-    return task.completed === true || (doneColumn && task.columnId === doneColumn.id);
+    if (task.completed === true) return true;
+    // Older projects keep one "Done" column for the whole project.
+    const doneColumn = getDoneColumn(project, task.phaseId)
+        || project.columns?.find((column) => column.id === 'c-4' || column.title?.toLowerCase() === 'done');
+    return Boolean(doneColumn && task.columnId === doneColumn.id);
 };
 
 const getSortedPhases = (project) => (
@@ -28,18 +31,10 @@ const getPhaseTasks = (project, phaseId) => (
     (project.tasks || []).filter((task) => task.phaseId === phaseId)
 );
 
-const getPhaseProgress = (project, phaseId) => {
-    const tasks = getPhaseTasks(project, phaseId);
-    if (tasks.length === 0) return 0;
-    const completed = tasks.filter((task) => isTaskDone(task, project)).length;
-    return Math.round((completed / tasks.length) * 100);
-};
-
 export {
     DEFAULT_COLUMNS,
     getDoneColumn,
     getPhaseColumns,
-    getPhaseProgress,
     getPhaseTasks,
     getSortedPhases,
     isTaskDone,

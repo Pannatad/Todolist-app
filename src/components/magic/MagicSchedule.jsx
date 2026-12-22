@@ -3,22 +3,15 @@ import { createPortal } from 'react-dom';
 import {
     Bot,
     CalendarDays,
-    ChevronLeft,
-    ChevronRight,
-    CircleHelp,
     Flag,
     Clock3,
     LayoutTemplate,
-
     Mic,
-    Pencil,
     Plus,
     Redo2,
     Repeat2,
-    Send,
     Trash2,
     Undo2,
-    Unlink,
     Upload,
     X
 } from 'lucide-react';
@@ -51,15 +44,19 @@ import {
     resolveTemplate
 } from '../../services/agentScheduleActions';
 import { getScheduleItemsForDate, toLocalDateKey } from '../../utils/scheduleOccurrences';
-import { normalizeSchedulePriority, SCHEDULE_PRIORITIES, schedulePriorityClass, schedulePriorityLabel } from '../../utils/schedulePriority';
+import { normalizeSchedulePriority, schedulePriorityClass, schedulePriorityLabel } from '../../utils/schedulePriority';
 import { hasExceededDragThreshold } from '../../utils/pointerGestures';
 import { useScheduleTransactions } from '../../hooks/useScheduleTransactions';
 import { toast } from '../../ui/Toast';
-import { BarButton, RowMenu, SegmentedControl, Sheet, useMediaQuery } from '../../ui';
+import { formatWeekRange } from '../../utils/weekRange';
+import { spellMinutes } from '../../utils/dayDial';
+import { BarButton, RowMenu, SegmentedControl, Sheet, useMediaQuery, WeekBand, WeekNav } from '../../ui';
 import { confirmAction } from '../../utils/confirm';
 import './magic-schedule.css';
-import { DEFAULT_ENERGY_COLOR, scheduleEnergyColor, scheduleEnergyLabel, scheduleEnergyOf } from '../../utils/scheduleEnergy';
-import { ScheduleEnergyControl } from '../ScheduleEnergyField';
+import './calendar.css';
+import { DEFAULT_ENERGY_COLOR, energyLoad, scheduleEnergyColor, scheduleEnergyLabel, scheduleEnergyOf } from '../../utils/scheduleEnergy';
+import { AssistantPanel, BlockDetails } from './MagicInspector';
+import { itemDuration, itemEnd, itemKind, itemStart, parentId, rangeLabel, recurrenceType, timeLabel } from './scheduleItem';
 
 // Keep the planning surface aligned with the full calendar day. The viewport
 // remains compact; the timeline itself is intentionally scrollable.
@@ -69,33 +66,12 @@ const HOUR_HEIGHT = 64;
 const DAY_MINUTES = (END_HOUR - START_HOUR) * 60;
 const timelineTimeLabel = (minutes) => new Date(2000, 0, 1, Math.floor(minutes / 60) % 24).toLocaleTimeString([], { hour: 'numeric' });
 const DAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
-const SCHEDULE_ASSISTANT_INTENTS = [
-    { id: 'add', label: 'Add', icon: Plus, hint: 'Create a new block or template' },
-    { id: 'delete', label: 'Delete', icon: Trash2, hint: 'Remove an existing block' },
-    { id: 'modify', label: 'Modify', icon: Pencil, hint: 'Move, resize, or rename a block' },
-    { id: 'ask', label: 'Ask', icon: CircleHelp, hint: 'Get schedule advice or an explanation' }
-];
 const mondayFor = (input) => {
     const date = new Date(input);
     date.setHours(12, 0, 0, 0);
     const day = date.getDay();
     date.setDate(date.getDate() - (day === 0 ? 6 : day - 1));
     return date;
-};
-
-// Week title with the year set apart, like Calendar: "November 9–15" + "2026".
-const splitRangeYear = (label) => {
-    const match = label.match(/^(.*?),?\s(\d{4})$/);
-    return match ? [match[1], match[2]] : [label, ''];
-};
-
-const formatRange = (dates) => {
-    const first = dates[0];
-    const last = dates.at(-1);
-    const sameMonth = first.getMonth() === last.getMonth();
-    return sameMonth
-        ? `${first.toLocaleDateString([], { month: 'long' })} ${first.getDate()}–${last.getDate()}, ${last.getFullYear()}`
-        : `${first.toLocaleDateString([], { month: 'short', day: 'numeric' })} – ${last.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })}`;
 };
 
 const formatDayLabel = (dateKey) => new Date(`${dateKey}T12:00:00`).toLocaleDateString([], {
@@ -105,23 +81,7 @@ const formatDayLabel = (dateKey) => new Date(`${dateKey}T12:00:00`).toLocaleDate
     year: 'numeric'
 });
 
-const itemStart = (item) => new Date(item.displayTime || item.startTime || item.start_time || item.deadline);
-const itemDuration = (item) => Number(item.duration || item.estimatedTime || item.estimated_time || 60);
-const itemKind = (item) => item.itemKind || item.item_kind || SCHEDULE_ITEM_KINDS.EVENT;
-const parentId = (item) => item.parentItemId || item.parent_item_id || null;
-const recurrenceType = (item) => item.recurrenceType || item.recurrence_type || 'none';
-
-const timeLabel = (date) => new Date(date).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-const calendarTime = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
-const rangeLabel = (item, compact = false) => {
-    const start = itemStart(item);
-    const end = new Date(start.getTime() + itemDuration(item) * 60000);
-    if (compact) return calendarTime.formatRange(start, end).replace(/\s*–\s*/, '–');
-    return `${timeLabel(start)} – ${timeLabel(end)}`;
-};
-
 const useMobileTimeline = () => useMediaQuery('(max-width: 760px)');
-const PRIORITY_ITEMS = SCHEDULE_PRIORITIES.map(({ id, label }) => ({ id, label }));
 const occurrenceKeyOf = (item, fallback) => item._occurrenceDate || item._dateKey || fallback;
 
 const MagicSchedule = ({
@@ -130,7 +90,9 @@ const MagicSchedule = ({
     onAddEvent,
     onUpdateEvent,
     onDeleteEvent,
-    actionsSlot = null
+    actionsSlot = null,
+    // Where the week's name and arrows go: undefined keeps them above the calendar.
+    weekSlot
 }) => {
     const mobile = useMobileTimeline();
     const { templates, saveTemplate, deleteTemplate } = useScheduleTemplates();
@@ -255,12 +217,13 @@ const MagicSchedule = ({
         const viewKey = `${mobile ? 'day' : 'week'}:${visibleDateKeys.join(',')}:${todayKey}`;
         const initialScrollContainer = canvasScrollRef.current;
         if (autoScrolledViewRef.current === viewKey && initialScrollContainer) return undefined;
-        autoScrolledViewRef.current = viewKey;
         let nestedFrame;
         let retryTimeout;
         const scrollToCurrentTime = () => {
             const scrollContainer = canvasScrollRef.current;
             if (!scrollContainer) return;
+            // Marked only once it has scrolled: a rerun before this cancels the frame.
+            autoScrolledViewRef.current = viewKey;
             scrollContainer.scrollTop = Math.max(0, currentTimeTop - scrollContainer.clientHeight * 0.3);
         };
         const frame = window.requestAnimationFrame(() => {
@@ -775,6 +738,24 @@ const MagicSchedule = ({
         }
     };
 
+    const closeInspector = () => {
+        setAssistantOpen(false);
+        setMobileInspectorOpen(false);
+        setSelectedItem(null);
+    };
+
+    // Opening the panel narrows the week; bring the chosen day back into view.
+    useEffect(() => {
+        const scroller = canvasScrollRef.current;
+        const block = scroller?.querySelector('.magic-event.is-selected');
+        if (!block || mobile) return;
+        const day = block.parentElement.getBoundingClientRect();
+        const view = scroller.getBoundingClientRect();
+        const gutter = 80;
+        if (day.right > view.right) scroller.scrollLeft += day.right - view.right + 8;
+        else if (day.left < view.left + gutter) scroller.scrollLeft -= view.left + gutter - day.left;
+    }, [mobile, selectedItem]);
+
     useEffect(() => () => recognitionRef.current?.stop?.(), []);
 
     useEffect(() => {
@@ -853,20 +834,35 @@ const MagicSchedule = ({
         }
         if (minutes + itemDuration(item) < START_HOUR * 60 || minutes > END_HOUR * 60) return null;
         const priority = normalizeSchedulePriority(item.priority);
-        const eventColor = scheduleEnergyColor(item.color);
+        // One day of a repeating block is selected, not all of them.
+        const isSelected = selectedItem?.id === item.id && (!selectedItem._dateKey || selectedItem._dateKey === item._dateKey);
+        const hasTime = height >= 48 && !shell;
+        const flag = priority === 3 && <Flag className="magic-event__priority" size={11} fill="currentColor" aria-hidden="true" />;
+        const classes = [
+            'magic-event',
+            schedulePriorityClass(priority),
+            height < 48 && 'is-short',
+            shell && 'is-shell',
+            nested && 'is-nested',
+            lane.laneCount > 1 && 'is-narrow',
+            itemEnd(item) <= now && 'is-past',
+            isSelected && 'is-selected',
+        ].filter(Boolean).join(' ');
         return (
             <button
                 key={`${item._type}-${item.id}-${item._dateKey}`}
                 type="button"
-                title={`${item.title} · ${rangeLabel(item)} · ${schedulePriorityLabel(priority)}`}
-                className={`magic-event ${height < 48 ? 'is-short' : ''} ${shell ? 'is-shell' : ''} ${nested ? 'is-nested' : ''} ${schedulePriorityClass(priority)} ${selectedItem?.id === item.id ? 'is-selected' : ''}`}
+                title={`${item.title}, ${rangeLabel(item)}, ${schedulePriorityLabel(priority)}`}
+                className={classes}
                 style={{
                     // A 1px inset on each end leaves a hairline gap between back-to-back blocks.
                     top: top + 1,
                     height: height - 2,
                     '--event-lane-left': `${(lane.laneIndex / lane.laneCount) * 100}%`,
                     '--event-lane-width': `${100 / lane.laneCount}%`,
-                    '--event-color': eventColor
+                    // As many title lines as fit above the time.
+                    '--lines': shell ? 1 : Math.max(1, Math.floor((height - 28) / 17)),
+                    '--energy': scheduleEnergyColor(item.color)
                 }}
                 onClick={(event) => {
                     event.stopPropagation();
@@ -879,25 +875,18 @@ const MagicSchedule = ({
             >
                 <span className="magic-event__header">
                     <span className="magic-event__title">{item.title}</span>
-                    {priority === 3 && <Flag className="magic-event__priority" size={11} fill="currentColor" aria-hidden="true" />}
+                    {!hasTime && flag}
                 </span>
-                {height >= 48 && !shell && (
+                {hasTime && (
                     <span className="magic-event__time">
-                        <span className="magic-event__range">{rangeLabel(item, true)}</span>
-                        <span className="magic-event__start">{calendarTime.format(start)}</span>
+                        <span className="magic-event__range">{rangeLabel(item)}</span>
+                        <span className="magic-event__start">{timeLabel(start)}</span>
+                        {flag}
                     </span>
                 )}
-                {nested && height >= 68 && <span className="magic-event__badge">Nested</span>}
             </button>
         );
     };
-
-    const quietSuggestion = useMemo(() => {
-        const busyMinutes = daySchedule.reduce((sum, item) => sum + itemDuration(item), 0);
-        if (!daySchedule.length) return 'This day is open. Try a template or ask the assistant to shape it.';
-        if (busyMinutes > 600) return 'This is a dense day. Consider keeping one flexible recovery block.';
-        return 'You still have room for one focused block without overpacking the day.';
-    }, [daySchedule]);
 
     const linkedTemplate = selectedItem?.sourceTemplateId
         ? templates.find((template) => String(template.id) === String(selectedItem.sourceTemplateId))
@@ -961,6 +950,44 @@ const MagicSchedule = ({
         setAssistantOpen(true);
         setAssistantInput(`Apply “${templateName}” on ${selectedDateKey}. Conflicts: ${conflictDetails}. Resolve them with this rule: ${request}`);
     };
+
+    const showToday = () => {
+        setAnchorDate(new Date());
+        setSelectedDate(new Date());
+    };
+    const weekHasToday = weekDates.some((date) => toLocalDateKey(date) === todayKey);
+    const weekNav = (
+        <WeekNav
+            label={formatWeekRange(weekDates, now)}
+            onMove={navigateWeek}
+            onToday={weekHasToday && selectedDateKey === todayKey ? null : showToday}
+        />
+    );
+    const weekBand = (
+        <WeekBand
+            label="Day"
+            selected={weekDates.findIndex((date) => toLocalDateKey(date) === selectedDateKey)}
+            onSelect={(index) => setSelectedDate(weekDates[index])}
+            days={weekDates.map((date) => {
+                const load = energyLoad(itemsForDate(date));
+                const planned = load.reduce((sum, { minutes }) => sum + minutes, 0);
+                return {
+                    key: toLocalDateKey(date),
+                    today: toLocalDateKey(date) === todayKey,
+                    weekday: date.toLocaleDateString([], { weekday: 'short' }),
+                    label: `${date.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}, ${planned ? `${spellMinutes(planned)} planned` : 'free'}`,
+                    content: (
+                        <>
+                            <span className="week-band__date">{date.getDate()}</span>
+                            <span className="week-band__load" aria-hidden="true">
+                                {load.map(({ id, minutes }) => <i key={id} style={{ flexGrow: minutes, background: `var(--energy-${id})` }} />)}
+                            </span>
+                        </>
+                    )
+                };
+            })}
+        />
+    );
 
     const closeAddMenuThen = (action) => () => {
         setShowAddMenu(false);
@@ -1035,9 +1062,7 @@ const MagicSchedule = ({
 
             {showTemplates && templates.length > 0 && (
                 <section className="magic-templates" aria-label="Schedule templates">
-                    <div className="ui-section-title magic-templates__title">
-                        <h2>Templates</h2>
-                    </div>
+                    <div className="section-head"><h2>Templates</h2></div>
                     <div className="magic-template-gallery">
                         {templates.map((template) => {
                             const isSelected = showApplyOptions && String(selectedTemplateId) === String(template.id);
@@ -1045,7 +1070,7 @@ const MagicSchedule = ({
                                 <button
                                     key={template.id}
                                     type="button"
-                                    className={`magic-template-card ${isSelected ? 'is-selected' : ''}`}
+                                    className="magic-template-card sun-raised"
                                     aria-pressed={isSelected}
                                     onClick={() => {
                                         if (isSelected) {
@@ -1070,42 +1095,33 @@ const MagicSchedule = ({
             )}
 
             {showApplyOptions && selectedTemplate && (
-                <section className="magic-apply-bar">
-                    <div>
+                <section className="magic-apply-bar" aria-label={`Apply ${selectedTemplate.name}`}>
+                    <div className="magic-apply-bar__title">
                         <strong>Apply {selectedTemplate.name}</strong>
-                        <span>Starts on {selectedDate.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}</span>
+                        <span>{applyMode === 'once' ? 'On' : 'From'} {selectedDate.toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })}</span>
                     </div>
-                    <div className="magic-apply-mode" aria-label="Template application mode">
-                        <button
-                            type="button"
-                            className={applyMode === 'once' ? 'is-selected' : ''}
-                            onClick={() => {
-                                setApplyMode('once');
+                    <SegmentedControl
+                        items={[{ id: 'once', label: 'This day' }, { id: 'repeat', label: 'Repeat' }]}
+                        value={applyMode}
+                        onChange={(mode) => {
+                            setApplyMode(mode);
+                            if (mode === 'repeat') setRepeatDays((days) => days.length ? days : [selectedDate.getDay()]);
+                            else {
                                 setRepeatDays([]);
                                 setRepeatEndDate('');
-                            }}
-                        >
-                            <CalendarDays size={15} /> This day
-                        </button>
-                        <button
-                            type="button"
-                            className={applyMode === 'repeat' ? 'is-selected' : ''}
-                            onClick={() => {
-                                setApplyMode('repeat');
-                                setRepeatDays((days) => days.length ? days : [selectedDate.getDay()]);
-                            }}
-                        >
-                            <Repeat2 size={15} /> Repeat
-                        </button>
-                    </div>
+                            }
+                        }}
+                        ariaLabel="How to apply the template"
+                        className="band-segments"
+                    />
                     {applyMode === 'repeat' && (
                         <>
-                            <div className="magic-repeat-days" aria-label="Repeat weekdays">
+                            <div className="magic-repeat-days" role="group" aria-label="Repeat weekdays">
                                 {DAYS.map((day, index) => (
                                     <button
                                         type="button"
                                         key={`${day}-${index}`}
-                                        className={repeatDays.includes(index) ? 'is-selected' : ''}
+                                        aria-pressed={repeatDays.includes(index)}
                                         onClick={() => setRepeatDays((days) => days.includes(index) ? days.filter((value) => value !== index) : [...days, index].sort())}
                                         aria-label={`Repeat on ${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][index]}`}
                                     >
@@ -1113,16 +1129,16 @@ const MagicSchedule = ({
                                     </button>
                                 ))}
                             </div>
-                            <label>
-                                End
+                            <label className="pill-field">
+                                Until
                                 <input type="date" value={repeatEndDate} disabled={!repeatDays.length} onChange={(event) => setRepeatEndDate(event.target.value)} />
                             </label>
                         </>
                     )}
                     <div className="magic-apply-bar__actions">
-                        <button type="button" className="magic-text-button is-destructive" disabled={deletingTemplateId === selectedTemplate.id} onClick={() => removeTemplate(selectedTemplate)}>Delete</button>
-                        <button type="button" className="magic-text-button" onClick={() => setTemplateEditor(selectedTemplate)}>Edit</button>
-                        <button type="button" className="magic-primary-button" onClick={() => beginApplyTemplate()}>Preview</button>
+                        <button type="button" className="ui-text-button is-destructive" disabled={deletingTemplateId === selectedTemplate.id} onClick={() => removeTemplate(selectedTemplate)}>Delete</button>
+                        <button type="button" className="ui-text-button" onClick={() => setTemplateEditor(selectedTemplate)}>Edit</button>
+                        <button type="button" className="is-main" onClick={() => beginApplyTemplate()}>Preview</button>
                     </div>
                 </section>
             )}
@@ -1141,58 +1157,11 @@ const MagicSchedule = ({
                         shiftMobileDay(endX < startX ? 1 : -1);
                     }}
                 >
-                    <div className="magic-toolbar">
-                        {(() => {
-                            const [titleLabel, titleYear] = splitRangeYear(mobile
-                                ? selectedDate.toLocaleDateString([], { month: 'long', year: 'numeric' })
-                                : formatRange(weekDates));
-                            return (
-                                <h2 key={`${titleLabel}-${titleYear}`} className="magic-toolbar__title">
-                                    {titleLabel}
-                                    {titleYear && <span className="magic-toolbar__year"> {titleYear}</span>}
-                                </h2>
-                            );
-                        })()}
-                        <div className="magic-toolbar__actions">
-                            {!weekDates.some((date) => toLocalDateKey(date) === todayKey) || selectedDateKey !== todayKey ? (
-                                <button type="button" className="magic-text-button magic-today-button" onClick={() => { setAnchorDate(new Date()); setSelectedDate(new Date()); }}>Today</button>
-                            ) : null}
-                            <button type="button" className="magic-round-button" onClick={() => navigateWeek(-1)} aria-label="Previous week"><ChevronLeft size={19} strokeWidth={2.3} /></button>
-                            <button type="button" className="magic-round-button" onClick={() => navigateWeek(1)} aria-label="Next week"><ChevronRight size={19} strokeWidth={2.3} /></button>
-                        </div>
-                    </div>
-                    {mobile && (
-                        <div className="magic-mobile-day-picker">
-                            {weekDates.map((date) => (
-                                <button
-                                    key={toLocalDateKey(date)}
-                                    type="button"
-                                    className={`${toLocalDateKey(date) === selectedDateKey ? 'is-selected' : ''} ${toLocalDateKey(date) === todayKey ? 'is-today' : ''}`.trim()}
-                                    aria-pressed={toLocalDateKey(date) === selectedDateKey}
-                                    onClick={() => setSelectedDate(date)}
-                                >
-                                    <span>{date.toLocaleDateString([], { weekday: 'narrow' })}</span>
-                                    <strong>{date.getDate()}</strong>
-                                </button>
-                            ))}
-                        </div>
-                    )}
+                    {weekSlot === undefined ? weekNav : weekSlot && createPortal(weekNav, weekSlot)}
+                    {mobile && weekBand}
                     <div className="magic-canvas-scroll" ref={canvasScrollRef}>
                         <div className="magic-canvas" ref={canvasRef} style={{ '--day-count': visibleDates.length, '--hour-height': `${HOUR_HEIGHT}px` }}>
-                            <div className="magic-time-heading" />
-                            {visibleDates.map((date, dayIndex) => (
-                                <button
-                                    type="button"
-                                    key={`heading-${toLocalDateKey(date)}`}
-                                    className={`magic-day-heading ${toLocalDateKey(date) === todayKey ? 'is-today' : ''}`}
-                                    aria-pressed={toLocalDateKey(date) === selectedDateKey}
-                                    style={{ '--day-index': dayIndex }}
-                                    onClick={() => setSelectedDate(date)}
-                                >
-                                    <span>{date.toLocaleDateString([], { weekday: 'short' })}</span>
-                                    <strong>{date.getDate()}</strong>
-                                </button>
-                            ))}
+                            {!mobile && <div className="magic-canvas__head">{weekBand}</div>}
                             <div className="magic-time-axis">
                                 {Array.from({ length: END_HOUR - START_HOUR + 1 }, (_, index) => (
                                     <span
@@ -1216,7 +1185,7 @@ const MagicSchedule = ({
                                 return (
                                     <div
                                         key={dateKey}
-                                        className={`magic-day-column ${dateKey === selectedDateKey ? 'is-selected' : ''} ${dateKey === todayKey ? 'is-today' : ''} ${date.getDay() === 0 || date.getDay() === 6 ? 'is-weekend' : ''}`}
+                                        className="magic-day-column"
                                         style={{ '--day-index': dayIndex }}
                                         data-magic-date={dateKey}
                                         onPointerDown={(event) => {
@@ -1255,183 +1224,61 @@ const MagicSchedule = ({
                     </div>
                 </section>
 
-                <aside className={`magic-inspector ${assistantOpen ? 'is-assistant' : ''} ${mobileInspectorOpen ? 'is-mobile-open' : ''}`}>
-                    <div className="magic-inspector__tabs">
-                        <button type="button" className={!assistantOpen ? 'is-selected' : ''} onClick={() => { setAssistantOpen(false); setMobileInspectorOpen(true); }}>Inspector</button>
-                        <button type="button" className={assistantOpen ? 'is-selected' : ''} onClick={() => setAssistantOpen(true)}><Bot size={15} /> Assistant</button>
-                        <button type="button" className="magic-inspector__close" onClick={() => { setAssistantOpen(false); setMobileInspectorOpen(false); setSelectedItem(null); }} aria-label="Close schedule panel"><X size={16} /></button>
+                {mobile && mobileInspectorOpen && <div className="magic-inspector-scrim" onClick={closeInspector} aria-hidden="true" />}
+                <aside className={`magic-inspector${assistantOpen || mobileInspectorOpen ? ' is-open' : ''}`} aria-label="Schedule panel">
+                    <div className="magic-inspector__bar">
+                        <SegmentedControl
+                            items={[{ id: 'block', label: 'Block' }, { id: 'assistant', label: 'Assistant' }]}
+                            value={assistantOpen ? 'assistant' : 'block'}
+                            onChange={(tab) => {
+                                setAssistantOpen(tab === 'assistant');
+                                setMobileInspectorOpen(true);
+                            }}
+                            ariaLabel="Schedule panel"
+                            className="band-segments"
+                        />
+                        <button type="button" className="ui-round-button" onClick={closeInspector} aria-label="Close schedule panel"><X size={18} aria-hidden="true" /></button>
                     </div>
                     {assistantOpen ? (
-                        <div className="magic-assistant">
-                            <div className="magic-assistant__header">
-                                <div className="magic-assistant__identity">
-                                        <span className="magic-assistant__avatar"><CalendarDays size={15} /></span>
-                                    <div>
-                                        <strong>Schedule assistant</strong>
-                                        <span>Draft changes, then confirm</span>
-                                    </div>
-                                </div>
-                                <span className="magic-assistant__status"><i /> Ready</span>
-                            </div>
-                            <div className="magic-assistant__messages">
-                                {!assistantMessages.length && (
-                                    <div className="magic-assistant__welcome">
-                                        <CalendarDays size={22} />
-                                        <strong>What should we shape?</strong>
-                                    </div>
-                                )}
-                                {assistantMessages.map((message, index) => (
-                                    <div key={`${message.role}-${index}`} className={`magic-assistant__message is-${message.role}`}>
-                                        <span className="magic-assistant__message-role">{message.role === 'user' ? 'You' : 'Schedule assistant'}</span>
-                                        <span className="magic-assistant__message-content">{message.content}</span>
-                                    </div>
-                                ))}
-                                {assistantBusy && <div className="magic-assistant__thinking"><span className="magic-assistant__thinking-dots"><i /><i /><i /></span> Reviewing your calendar…</div>}
-                            </div>
-                            {pendingAssistantActions && (
-                                <div className="magic-assistant__preview">
-                                    <strong>Review {pendingAssistantActions.length} proposed action{pendingAssistantActions.length === 1 ? '' : 's'}</strong>
-                                    {pendingAssistantActions.map((action, index) => <span key={`${action.type}-${index}`}>{action.explanation || action.type.replaceAll('_', ' ')}</span>)}
-                                    <div>
-                                        <button type="button" onClick={() => setPendingAssistantActions(null)}>Cancel</button>
-                                        <button type="button" onClick={confirmAssistantActions}>Confirm changes</button>
-                                    </div>
-                                </div>
-                            )}
-                            <div className="magic-assistant__intents" aria-label="Optional schedule action hint">
-                                <span>Action (optional)</span>
-                                <div>
-                                    {SCHEDULE_ASSISTANT_INTENTS.map(({ id, label, hint }) => (
-                                        <button
-                                            type="button"
-                                            key={id}
-                                            className={assistantIntent === id ? 'is-selected' : ''}
-                                            aria-pressed={assistantIntent === id}
-                                            title={hint}
-                                            onClick={() => setAssistantIntent((current) => current === id ? null : id)}
-                                        >
-                                            {id === 'add' && <Plus size={14} />}
-                                            {id === 'delete' && <Trash2 size={14} />}
-                                            {id === 'modify' && <Pencil size={14} />}
-                                            {id === 'ask' && <CircleHelp size={14} />}
-                                            {label}
-                                        </button>
-                                    ))}
-                                </div>
-                            </div>
-                            <div className="magic-assistant__composer">
-                                <textarea
-                                    value={assistantInput}
-                                    onChange={(event) => setAssistantInput(event.target.value)}
-                                    onKeyDown={(event) => {
-                                        if (event.key === 'Enter' && !event.shiftKey) {
-                                            event.preventDefault();
-                                            sendAssistantMessage();
-                                        }
-                                    }}
-                                    placeholder={assistantIntent === 'add'
-                                        ? 'What would you like to add?'
-                                        : assistantIntent === 'delete'
-                                            ? 'Which schedule block should be removed?'
-                                            : assistantIntent === 'modify'
-                                                ? 'What should change?'
-                                                : assistantIntent === 'ask'
-                                                    ? 'Ask about your schedule…'
-                                                    : 'Describe a schedule change…'}
-                                    rows={2}
-                                />
-                                <button type="button" onClick={sendAssistantMessage} disabled={!assistantInput.trim() || assistantBusy} aria-label="Send to schedule assistant"><Send size={17} /></button>
-                            </div>
-                        </div>
+                        <AssistantPanel
+                            messages={assistantMessages}
+                            busy={assistantBusy}
+                            proposed={pendingAssistantActions}
+                            intent={assistantIntent}
+                            input={assistantInput}
+                            onIntent={setAssistantIntent}
+                            onInput={setAssistantInput}
+                            onSend={sendAssistantMessage}
+                            onConfirm={confirmAssistantActions}
+                            onDismiss={() => setPendingAssistantActions(null)}
+                        />
                     ) : selectedItem ? (
-                        <div className="magic-inspector__content">
-                            <span className="magic-inspector__type">
-                                {itemKind(selectedItem) === SCHEDULE_ITEM_KINDS.FLEXIBLE_SHELL ? 'Flexible shell' : parentId(selectedItem) ? 'Nested event' : 'Schedule event'}
-                            </span>
-                            <h3>{selectedItem.title}</h3>
-                            <div className="magic-inspector__time"><Clock3 size={16} /> {rangeLabel(selectedItem)}</div>
-                            <div className="magic-inspector__meta">
-                                {recurrenceType(selectedItem) !== 'none' && <span><Repeat2 size={14} /> {recurrenceType(selectedItem)}</span>}
-                                {selectedItem.sourceTemplateId && <span><LayoutTemplate size={14} /> Linked to template v{selectedItem.sourceTemplateVersion || 1}</span>}
-                            </div>
-                            <div className="magic-inspector__priority">
-                                <span>Priority</span>
-                                <SegmentedControl
-                                    items={PRIORITY_ITEMS}
-                                    value={selectedPriority}
-                                    onChange={setSelectedPriority}
-                                    ariaLabel="Priority"
-                                    className="form-priority"
-                                />
-                                <span>Energy</span>
-                                <ScheduleEnergyControl value={liveSelectedItem?.color} onChange={setSelectedEnergy} />
-                                {recurrenceType(selectedItem) !== 'none' && <small>Applies to every repeat. Use Edit details for one day.</small>}
-                            </div>
-                            {linkedTemplateIsNewer && (
-                                <div className="magic-template-update">
-                                    <strong>Template v{linkedTemplate.version} is available</strong>
-                                    <span>Past occurrences stay unchanged. Customized dates and detached children win.</span>
-                                    <button type="button" onClick={prepareFutureTemplateUpdate}><Redo2 size={15} /> Update future repeats</button>
-                                </div>
-                            )}
-                            {selectedChildren.length > 0 && (
-                                <div className="magic-inspector__children">
-                                    <strong>Nested activities</strong>
-                                    {selectedChildren.map((child) => (
-                                        <button type="button" key={child.id} onClick={() => setSelectedItem(child)}>
-                                            <span style={{ backgroundColor: scheduleEnergyColor(child.color) }} />
-                                            <div><strong>{child.title}</strong><small>{rangeLabel(child)}</small></div>
-                                            <ChevronRight size={15} />
-                                        </button>
-                                    ))}
-                                </div>
-                            )}
-                            <div className="magic-inspector__actions">
-                                <button type="button" onClick={() => setModal({ event: liveSelectedItem, selectedDate, defaults: {} })}><Pencil size={16} /> Edit details</button>
-                                {itemKind(selectedItem) === SCHEDULE_ITEM_KINDS.FLEXIBLE_SHELL && (
-                                    <button type="button" onClick={() => {
-                                        const start = itemStart(selectedItem);
-                                        openQuickAdd(selectedDate, start.getHours() * 60 + start.getMinutes(), 60, {
-                                            parentItemId: selectedItem.id,
-                                            parent: selectedItem
-                                        });
-                                    }}><Plus size={16} /> Add nested event</button>
-                                )}
-                                {parentId(selectedItem) && (
-                                    <button type="button" onClick={() => transactions.runBatch([{
-                                        type: 'update',
-                                        id: selectedItem.id,
-                                        updates: { parentItemId: null },
-                                        before: selectedItem
-                                    }], `Detached ${selectedItem.title}`)}><Unlink size={16} /> Detach from shell</button>
-                                )}
-                            </div>
-                            {itemKind(selectedItem) === SCHEDULE_ITEM_KINDS.FLEXIBLE_SHELL ? (
-                                <div className="magic-danger-zone">
-                                    <strong>Delete shell</strong>
-                                    {recurrenceType(selectedItem) !== 'none' && (
-                                        <button type="button" onClick={() => deleteSelected('delete_children', true)}><Trash2 size={15} /> Delete this occurrence and nested activities</button>
-                                    )}
-                                    <button type="button" onClick={() => deleteSelected('detach_children')}><Unlink size={15} /> Detach children, delete shell</button>
-                                    <button type="button" onClick={() => deleteSelected('delete_children')}><Trash2 size={15} /> Delete shell and children</button>
-                                </div>
-                            ) : recurrenceType(selectedItem) !== 'none' ? (
-                                <div className="magic-danger-zone">
-                                    <strong>Delete event</strong>
-                                    <button type="button" onClick={() => deleteSelected('event', true)}><Trash2 size={15} /> Delete this occurrence</button>
-                                    <button type="button" onClick={() => deleteSelected()}><Trash2 size={15} /> Delete entire series</button>
-                                </div>
-                            ) : (
-                                <button type="button" className="magic-delete-button" onClick={() => deleteSelected()}><Trash2 size={15} /> Delete event</button>
-                            )}
-                        </div>
-                    ) : (
-                        <div className="magic-inspector__empty">
-                            <CalendarDays size={24} />
-                            <strong>Select a block</strong>
-                            <div className="magic-quiet-suggestion"><CircleHelp size={15} /> {quietSuggestion}</div>
-                        </div>
-                    )}
+                        <BlockDetails
+                            item={selectedItem}
+                            live={liveSelectedItem}
+                            nested={selectedChildren}
+                            template={linkedTemplateIsNewer ? linkedTemplate : null}
+                            onPriority={setSelectedPriority}
+                            onEnergy={setSelectedEnergy}
+                            onEdit={() => setModal({ event: liveSelectedItem, selectedDate, defaults: {} })}
+                            onAddNested={() => {
+                                const start = itemStart(selectedItem);
+                                openQuickAdd(selectedDate, start.getHours() * 60 + start.getMinutes(), 60, {
+                                    parentItemId: selectedItem.id,
+                                    parent: selectedItem
+                                });
+                            }}
+                            onDetach={() => transactions.runBatch([{
+                                type: 'update',
+                                id: selectedItem.id,
+                                updates: { parentItemId: null },
+                                before: selectedItem
+                            }], `Detached ${selectedItem.title}`)}
+                            onSelect={setSelectedItem}
+                            onDelete={deleteSelected}
+                            onUpdateFromTemplate={prepareFutureTemplateUpdate}
+                        />
+                    ) : <p className="magic-inspector__empty">Choose a block to see its details.</p>}
                 </aside>
             </div>
 

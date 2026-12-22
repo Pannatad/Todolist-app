@@ -7,8 +7,8 @@ import ProjectDetailView from './ProjectDetailView';
 import { confirmAction } from '../utils/confirm';
 import { ProjectCalendar } from './ProjectCalendar';
 import { BarButton, PageHeader, RowMenu, SegmentedControl } from '../ui';
-import { AIProjectModal, EmptyProjectMap, ProjectPlanModal, ProjectTreeCard } from './projectBoardParts';
-import { buildProjectPayload, EMPTY_MANUAL_PROJECT, getSortedPhases } from './projectBoardUtils';
+import { AIProjectModal, EmptyProjectMap, ProjectPlanModal, ProjectRow } from './projectBoardParts';
+import { buildProjectPayload, EMPTY_MANUAL_PROJECT, getDaysUntil, getPhaseStats, getProjectDeadline, getProjectStats, getSortedPhases } from './projectBoardUtils';
 import './projects.css';
 
 const IdeasBoard = lazy(() => import('./IdeasBoard'));
@@ -41,7 +41,7 @@ const ProjectBoards = () => {
             value={workspace}
             onChange={setWorkspace}
             ariaLabel="Projects workspace"
-            className="projects-page__segments"
+            className="page-segments"
         />
     );
 
@@ -64,10 +64,23 @@ const ProjectBoards = () => {
 
     const orderedProjects = useMemo(() => (
         [...projects].sort((left, right) => {
+            const finished = (project) => Number(project.status === 'completed');
+            if (finished(left) !== finished(right)) return finished(left) - finished(right);
             if (left.isPinned !== right.isPinned) return left.isPinned ? -1 : 1;
             return new Date(right.updated_at || right.created_at || 0) - new Date(left.updated_at || left.created_at || 0);
         })
     ), [projects]);
+
+    const summary = useMemo(() => {
+        const active = projects.filter((project) => project.status !== 'completed');
+        const open = active.reduce((sum, project) => sum + getProjectStats(project).remaining, 0);
+        const late = active.filter((project) => getDaysUntil(getProjectDeadline(project)) < 0).length;
+        return [
+            active.length > 0 && `${active.length} active`,
+            open > 0 && `${open} task${open === 1 ? '' : 's'} open`,
+            late > 0 && `${late} late`,
+        ].filter(Boolean).join(', ');
+    }, [projects]);
 
     const handleBackToList = () => {
         setView('list');
@@ -90,11 +103,11 @@ const ProjectBoards = () => {
         setView('mindmap');
     };
 
-    const togglePhaseBranch = (event, projectId, phaseId) => {
+    const togglePhaseBranch = (event, projectId, phaseId, openPhaseId) => {
         event.stopPropagation();
         setActivePhaseByProject((prev) => ({
             ...prev,
-            [projectId]: prev[projectId] === phaseId ? '__closed' : phaseId
+            [projectId]: openPhaseId === phaseId ? '__closed' : phaseId
         }));
     };
 
@@ -181,7 +194,7 @@ const ProjectBoards = () => {
     if (workspace === 'ideas') {
         return (
             <div className="projects-page">
-                <PageHeader title="Projects" />
+                <PageHeader title="Projects" subtitle={summary} />
                 {workspaceControl}
                 <Suspense fallback={null}>
                     <IdeasBoard />
@@ -206,24 +219,29 @@ const ProjectBoards = () => {
 
     return (
         <div className={`projects-page${cameBack ? ' pop-enter' : ''}`} onAnimationEnd={(event) => { if (event.target === event.currentTarget) setCameBack(false); }}>
-            <PageHeader title="Projects" actions={projectActions} />
+            <PageHeader title="Projects" subtitle={summary} actions={projectActions} />
             {workspaceControl}
 
             {orderedProjects.length > 0 ? (
-                <div className="project-grid">
+                <div className="projects">
                     {orderedProjects.map((project, index) => {
-                        const firstPhaseId = getSortedPhases(project)[0]?.id || null;
+                        // The first project opens on the stage being worked on.
+                        const phases = getSortedPhases(project);
+                        const current = phases.find((phase) => {
+                            const { tasks, completed } = getPhaseStats(project, phase);
+                            return completed < tasks.length;
+                        }) || phases[0];
                         const storedPhaseId = activePhaseByProject[project.id];
                         const activePhaseId = storedPhaseId === '__closed'
                             ? null
-                            : storedPhaseId || (index === 0 ? firstPhaseId : null);
+                            : storedPhaseId || (index === 0 && project.status !== 'completed' ? current?.id : null);
 
                         return (
-                            <ProjectTreeCard
+                            <ProjectRow
                                 key={project.id}
                                 project={project}
                                 activePhaseId={activePhaseId}
-                                onTogglePhase={togglePhaseBranch}
+                                onTogglePhase={(event, projectId, phaseId) => togglePhaseBranch(event, projectId, phaseId, activePhaseId)}
                                 onOpenBoard={openProjectBoard}
                                 onOpenMindMap={openProjectMindMap}
                                 onEditProject={startEditingProject}

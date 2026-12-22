@@ -1,13 +1,13 @@
-import { Check, FileText } from 'lucide-react';
-import { SegmentedControl } from '../../ui';
+import { Check } from 'lucide-react';
+import { DateLeaf, SegmentedControl } from '../../ui';
 import { formatDueLine, getItemKind, getUrgency } from './formatters';
 import { KindMeta, SectionHeading } from './SectionHeading';
 
 const ActionPanel = ({ tasks, assessments, selectedView, onViewChange, onSelect, onComplete, isLoading, now }) => {
   const items = selectedView === 'tasks' ? tasks : assessments;
   return (
-    <section className={`uni-board-action-panel is-${selectedView}`} aria-labelledby="uni-board-actions-title">
-      <SectionHeading id="uni-board-actions-title" title="To Do" count={items.length} />
+    <section className="uni-todo" aria-labelledby="uni-board-actions-title">
+      <SectionHeading id="uni-board-actions-title" title="To do" count={items.length} />
       <SegmentedControl
         items={[
           { id: 'tasks', label: 'Tasks', controls: 'uni-board-action-list' },
@@ -16,28 +16,28 @@ const ActionPanel = ({ tasks, assessments, selectedView, onViewChange, onSelect,
         value={selectedView}
         onChange={onViewChange}
         ariaLabel="University action view"
-        className="uni-board-action-tabs"
+        className="band-segments"
       />
       {isLoading ? <div className="uni-board-skeleton-list" aria-label="Loading actions">{[1, 2, 3].map((row) => <span key={row} className="uni-board-skeleton-row" />)}</div> : items.length > 0 ? (
-        <div id="uni-board-action-list" className="ui-group uni-board-action-list">
+        <ul id="uni-board-action-list" className="uni-todo__list" role="list">
           {items.map((item) => (
-            <div key={item.key} className={`uni-board-action-row${item.completed ? ' is-complete' : ''}`}>
+            <li key={item.key} className={`uni-todo__row${item.completed ? ' is-complete' : ''}`}>
               {selectedView === 'tasks' ? (
                 <button type="button" className="task-check" onClick={() => onComplete(item)} aria-pressed={Boolean(item.completed)} aria-label={item.completed ? `Reopen ${item.title}` : `Complete ${item.title}`}>
                   <span>{item.completed && <Check size={13} strokeWidth={3.2} aria-hidden="true" />}</span>
                 </button>
-              ) : <span className="uni-board-assessment-icon" aria-hidden="true"><FileText size={17} /></span>}
-              <button type="button" className="uni-board-action-row__open" onClick={() => onSelect(item)}>
-                <span className="uni-board-item-copy">
+              ) : <DateLeaf date={item.occursAt} />}
+              <button type="button" className="uni-entry__open" onClick={() => onSelect(item)}>
+                <span className="uni-copy">
                   <strong>{item.title}</strong>
                   <KindMeta kind={getItemKind(item)} detail={item.subject} />
                 </span>
-                <span className={`uni-due is-${getUrgency(item.occursAt, now)}`}>{formatDueLine(item.occursAt, now)}</span>
+                <span className={`uni-entry__time is-${getUrgency(item.occursAt, now)}`}>{formatDueLine(item.occursAt, now).replace(' · ', ', ')}</span>
               </button>
-            </div>
+            </li>
           ))}
-        </div>
-      ) : <p id="uni-board-action-list" className="ui-empty-card">{selectedView === 'tasks' ? 'No open tasks.' : 'No exams or quizzes coming up.'}</p>}
+        </ul>
+      ) : <p id="uni-board-action-list" className="uni-quiet">{selectedView === 'tasks' ? 'No open tasks.' : 'No exams or quizzes coming up.'}</p>}
     </section>
   );
 };

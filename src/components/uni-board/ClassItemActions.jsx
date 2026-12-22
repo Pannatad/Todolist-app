@@ -1,5 +1,9 @@
-import ItemActions from './ItemActions';
+import { Pencil, Trash2 } from 'lucide-react';
+import { RowMenu } from '../../ui';
 
 export default function ClassItemActions({ title, onEdit, onDelete, disabled }) {
-  return <ItemActions title={title} onEdit={onEdit} onDelete={onDelete} disabled={disabled} />;
+  return <RowMenu label={`Actions for ${title}`} disabled={disabled} items={[
+    { label: 'Edit', icon: Pencil, onSelect: onEdit },
+    { label: 'Delete', icon: Trash2, destructive: true, onSelect: onDelete },
+  ]} />;
 }

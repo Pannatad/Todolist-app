@@ -10,7 +10,7 @@ const newStepId = () => `step-${Date.now().toString(36)}${Math.random().toString
  * next step, Backspace on an empty step removes it, blank steps tidy away
  * when you leave them. Checking every step finishes the priority.
  */
-const TaskSteps = ({ task, index, onEdit, compact = false }) => {
+const TaskSteps = ({ task, index, onEdit }) => {
     const listRef = useRef(null);
     const focusNext = useRef(null);
 
@@ -32,11 +32,9 @@ const TaskSteps = ({ task, index, onEdit, compact = false }) => {
     };
     const remove = (id) => onEdit((plan) => removeSubtask(plan, index, id));
     const canAdd = task.subtasks.length < MAX_SUBTASKS;
-    const showIconOnly = compact && task.subtasks.length === 0;
-    const addLabel = showIconOnly ? `Add step to ${task.title}` : undefined;
 
     return (
-        <div className={`steps${showIconOnly ? ' steps--compact' : ''}`} ref={listRef}>
+        <div className="steps" ref={listRef}>
             {task.subtasks.length > 0 && (
                 <ul className="steps__list" aria-label={`Steps for ${task.title}`}>
                     {task.subtasks.map((step, position) => {
@@ -54,7 +52,7 @@ const TaskSteps = ({ task, index, onEdit, compact = false }) => {
                                     {step.done && hasTitle && <Check size={11} strokeWidth={3.6} aria-hidden="true" />}
                                 </button>
                                 <AutoGrowField
-                                    className="top3-field step__field"
+                                    className="plan-field step__field"
                                     data-step-id={step.id}
                                     value={step.title}
                                     onChange={(title) => onEdit((plan) => renameSubtask(plan, index, step.id, title))}
@@ -90,9 +88,9 @@ const TaskSteps = ({ task, index, onEdit, compact = false }) => {
                 </ul>
             )}
             {canAdd && (
-                <button type="button" className="step-add" onClick={() => add()} aria-label={addLabel} title={addLabel}>
+                <button type="button" className="step-add" onClick={() => add()}>
                     <Plus size={14} strokeWidth={2.6} aria-hidden="true" />
-                    {!showIconOnly && (task.subtasks.length ? 'Add step' : 'Break into steps')}
+                    {task.subtasks.length ? 'Add step' : 'Break into steps'}
                 </button>
             )}
         </div>

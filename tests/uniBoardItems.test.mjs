@@ -440,8 +440,8 @@ test('Agenda renders an inline Notes disclosure and prominent day countdown', as
 
         assert.match(html, /In 3 days/);
         assert.match(html, /aria-label="Show notes for Read the brief"/);
-        assert.match(html, /uni-board-agenda-row__main/);
-        assert.doesNotMatch(html, /uni-board-next-up/);
+        assert.match(html, /<strong>Read the brief<\/strong>/);
+        assert.doesNotMatch(html, /Read it before class\./);
 
         const expandedRow = renderToStaticMarkup(React.createElement(AgendaItemRow, {
             item: {
@@ -462,8 +462,8 @@ test('Agenda renders an inline Notes disclosure and prominent day countdown', as
             onToggleNotes: () => {},
         }));
         assert.match(expandedRow, /aria-expanded="true"/);
-        assert.match(expandedRow, />Notes<\/span>/);
-        assert.match(expandedRow, /Read it before class\./);
+        const [, notesId] = expandedRow.match(/aria-controls="([^"]+)"/);
+        assert.match(expandedRow, new RegExp(`id="${notesId}"[^>]*>Read it before class\\.`));
     } finally {
         await server.close();
     }

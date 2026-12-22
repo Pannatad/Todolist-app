@@ -3,7 +3,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion as Motion } from 'framer-motion';
 import { Plus } from 'lucide-react';
-import { BarButton } from '../ui';
+import { BarButton, ProgressDial, WeekBand } from '../ui';
 import HabitCard from './HabitCard';
 import HabitModal from './HabitModal';
 import HabitNotesModal from './HabitNotesModal';
@@ -12,7 +12,6 @@ import { getCurrentTimeValue } from './habitValueUtils';
 import { useHabit } from '../context/HabitContext';
 import { toLocalDateKey } from '../utils/scheduleOccurrences';
 import { confirmAction } from '../utils/confirm';
-const DAY_LABELS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const TIME_SECTIONS = [
     { key: 'morning', label: 'Morning' },
     { key: 'afternoon', label: 'Afternoon' },
@@ -20,6 +19,8 @@ const TIME_SECTIONS = [
     { key: 'night', label: 'Night' },
     { key: 'anytime', label: 'Anytime' },
 ];
+// The day's light hours on one side, its quiet ones on the other.
+const COLUMNS = [['morning', 'afternoon'], ['evening', 'night', 'anytime']];
 const REFLECTION_TAGS = {
     completed: ['easy', 'proud', 'focused', 'tired'],
     missed: ['forgot', 'busy', 'low energy', 'too hard'],
@@ -49,7 +50,6 @@ const TodayHabits = ({ actionsSlot = null }) => {
     const yesterday = new Date(today);
     yesterday.setDate(today.getDate() - 1);
     const yesterdayStr = toLocalDateKey(yesterday);
-    const isToday = selectedDateStr === todayStr;
     const canEditSelectedDate = canLogHabitDate(selectedDateStr);
     const lockedReason = 'Only today and yesterday can be edited.';
     const todayHabits = getHabitsForDate(selectedDate);
@@ -64,18 +64,13 @@ const TodayHabits = ({ actionsSlot = null }) => {
     }, [reviewStorageKey]);
     const weekDates = useMemo(() => {
         const start = new Date(today);
-        start.setDate(today.getDate() - today.getDay());
+        start.setDate(today.getDate() - ((today.getDay() + 6) % 7));
         return Array.from({ length: 7 }, (_, index) => {
             const date = new Date(start);
             date.setDate(start.getDate() + index);
             return date;
         });
     }, []);
-    const completedToday = todayHabits.filter((habit) => getHabitLog(habit.id, selectedDateStr)?.completed).length;
-    const totalToday = todayHabits.length;
-    const completionRate = totalToday > 0 ? Math.round((completedToday / totalToday) * 100) : 0;
-    const allCompleted = totalToday > 0 && completedToday === totalToday;
-    const bestCurrentStreak = habits.reduce((max, habit) => Math.max(max, getHabitStreak(habit.id).current), 0);
     const seedEntries = useMemo(() => (
         habits
             .filter((habit) => habit.is_seed)
@@ -104,6 +99,9 @@ const TodayHabits = ({ actionsSlot = null }) => {
         });
         return groups;
     }, [todayHabits]);
+    const columns = COLUMNS
+        .map((keys) => TIME_SECTIONS.filter((section) => keys.includes(section.key) && groupedHabits[section.key]?.length))
+        .filter((sections) => sections.length > 0);
     const dismissYesterdayReview = (habitId) => {
         setDismissedBackfillIds((prev) => {
             const next = Array.from(new Set([...prev, habitId]));
@@ -190,35 +188,25 @@ const TodayHabits = ({ actionsSlot = null }) => {
                 />,
                 actionsSlot,
             )}
-            <section className="habit-overview">
-                <div className="habit-week-strip__days">
-                    {weekDates.map((date, index) => {
-                        const isSelected = date.toDateString() === selectedDate.toDateString();
-                        const isTodayDate = date.toDateString() === today.toDateString();
-                        return (
-                            <button
-                                key={date.toISOString()}
-                                type="button"
-                                onClick={() => setSelectedDate(new Date(date))}
-                                aria-pressed={isSelected}
-                                className={`habit-day${isSelected ? ' is-selected' : ''}${isTodayDate ? ' is-today' : ''}`}
-                            >
-                                <span className="habit-day__weekday">{DAY_LABELS[index]}</span>
-                                <span className="habit-day__date">{date.getDate()}</span>
-                            </button>
-                        );
-                    })}
-                </div>
-                <div className="habit-overview__progress">
-                    <p>
-                        <strong>{completedToday} of {totalToday}</strong> done
-                        {bestCurrentStreak > 0 && <span> · {bestCurrentStreak}-day streak</span>}
-                    </p>
-                    <div className="habit-overview__bar" aria-hidden="true">
-                        <span style={{ transform: `scaleX(${completionRate / 100})` }} />
-                    </div>
-                </div>
-            </section>
+            <WeekBand
+                label="Day"
+                selected={weekDates.findIndex((date) => toLocalDateKey(date) === selectedDateStr)}
+                onSelect={(index) => setSelectedDate(new Date(weekDates[index]))}
+                days={weekDates.map((date) => {
+                    const key = toLocalDateKey(date);
+                    const due = getHabitsForDate(date);
+                    const done = due.filter((habit) => getHabitLog(habit.id, key)?.completed).length;
+                    const future = key > todayStr;
+                    return {
+                        key,
+                        future,
+                        today: key === todayStr,
+                        weekday: date.toLocaleDateString([], { weekday: 'short' }),
+                        label: `${date.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}${future ? '' : `, ${done} of ${due.length} done`}`,
+                        content: <ProgressDial value={due.length && !future ? done / due.length : 0} tone="emerald">{date.getDate()}</ProgressDial>,
+                    };
+                })}
+            />
             {seedEntries.length > 0 && (
                 <SeedProgressList
                     seeds={seedEntries}
@@ -234,124 +222,73 @@ const TodayHabits = ({ actionsSlot = null }) => {
                         initial={{ opacity: 0, y: 8 }}
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: 8 }}
-                        className="habit-review"
+                        className="habit-panel"
                     >
-                        <div className="habit-review__header">
-                            <strong>Log yesterday?</strong>
-                            <button
-                                type="button"
-                                onClick={() => setSelectedDate(new Date(yesterday))}
-                                className="ui-text-button"
-                            >
-                                View
-                            </button>
-                        </div>
-                        <div className="mt-3 space-y-2">
-                            {yesterdayReviewHabits.slice(0, 4).map((habit) => (
-                                <div key={habit.id} className="habit-review__item">
-                                    <div className="habit-review__item-copy">
-                                        <div className="truncate">{habit.name}</div>
-                                    </div>
-                                    <div className="habit-review__actions">
-                                        <button
-                                            type="button"
-                                            onClick={() => handleBackfillDone(habit)}
-                                            className="habit-review__action habit-review__action--done"
-                                        >
-                                            Done
-                                        </button>
-                                        <button
-                                            type="button"
-                                            onClick={() => dismissYesterdayReview(habit.id)}
-                                            className="habit-review__action"
-                                        >
-                                            Missed
-                                        </button>
-                                    </div>
-                                </div>
-                            ))}
-                            {yesterdayReviewHabits.length > 4 && (
-                                <div className="habit-review__more">
-                                    +{yesterdayReviewHabits.length - 4} more
-                                </div>
-                            )}
-                        </div>
+                        <header className="section-head">
+                            <h2>Log yesterday?</h2>
+                            <button type="button" onClick={() => setSelectedDate(new Date(yesterday))} className="habit-link">View the day</button>
+                        </header>
+                        {yesterdayReviewHabits.slice(0, 4).map((habit) => (
+                            <div key={habit.id} className="habit-review">
+                                <span>{habit.name}</span>
+                                <button type="button" onClick={() => dismissYesterdayReview(habit.id)}>Missed</button>
+                                <button type="button" className="is-primary" onClick={() => handleBackfillDone(habit)}>Done</button>
+                            </div>
+                        ))}
+                        {yesterdayReviewHabits.length > 4 && <p className="habit-panel__more">{yesterdayReviewHabits.length - 4} more</p>}
                     </Motion.section>
                 )}
             </AnimatePresence>
             {!canEditSelectedDate && (
-                <div className="habit-inline-status">Past days are read-only.</div>
+                <p className="habit-readonly">
+                    {selectedDateStr > todayStr ? 'This day is still ahead.' : 'Past days are read-only.'}{' '}
+                    <button type="button" className="habit-link" onClick={() => setSelectedDate(new Date())}>Back to today</button>
+                </p>
             )}
-            <AnimatePresence>
-                {allCompleted && isToday && (
-                    <Motion.div
-                        initial={{ opacity: 0, y: 8 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: 8 }}
-                        className="habit-inline-status habit-inline-status--success"
-                    >
-                        All done for today.
-                    </Motion.div>
-                )}
-            </AnimatePresence>
             <AnimatePresence>
                 {pendingReflection && (
                     <Motion.section
                         initial={{ opacity: 0, y: 8 }}
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: 8 }}
-                        className="habit-reflection"
+                        className="habit-panel habit-reflection"
                     >
-                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                            <div className="text-sm font-semibold text-[var(--color-ink)]">How did {pendingReflection.habitName} feel?</div>
-                            <div className="flex flex-wrap gap-2">
-                                {(pendingReflection.completed ? REFLECTION_TAGS.completed : REFLECTION_TAGS.missed).map((tag) => (
-                                    <button
-                                        key={tag}
-                                        type="button"
-                                        onClick={() => handleReflection(tag)}
-                                        className="habit-reflection__tag"
-                                    >
-                                        {tag}
-                                    </button>
-                                ))}
-                                <button
-                                    type="button"
-                                    onClick={() => setPendingReflection(null)}
-                                    className="habit-reflection__skip"
-                                >
-                                    skip
-                                </button>
-                            </div>
+                        <p>How did {pendingReflection.habitName} feel?</p>
+                        <div>
+                            {(pendingReflection.completed ? REFLECTION_TAGS.completed : REFLECTION_TAGS.missed).map((tag) => (
+                                <button key={tag} type="button" className="sun-raised" onClick={() => handleReflection(tag)}>{tag}</button>
+                            ))}
+                            <button type="button" className="habit-link" onClick={() => setPendingReflection(null)}>Skip</button>
                         </div>
                     </Motion.section>
                 )}
             </AnimatePresence>
-            <section className="habit-list">
-                {todayHabits.length === 0 ? (
-                    <section className="habit-empty">
-                        <h3 className="habit-empty__title">No habits yet</h3>
-                        <button
-                            type="button"
-                            onClick={() => {
-                                setEditingHabit(null);
-                                setShowModal(true);
-                            }}
-                            className="ui-button ui-button--accent"
-                        >
-                            New Habit
-                        </button>
-                    </section>
-                ) : (
-                    <div className="habit-list__groups">
-                        {TIME_SECTIONS.map((section) => {
-                            const sectionHabits = groupedHabits[section.key];
-                            if (!sectionHabits?.length) return null;
-                            return (
-                                <div key={section.key} className="habit-group">
-                                    <h2 className="ui-section-title habit-group__title">{section.label}</h2>
-                                    <div className="habit-group__items">
-                                        {sectionHabits.map((habit, index) => {
+            {todayHabits.length === 0 ? (
+                <section className="habit-empty">
+                    <ProgressDial><Plus strokeWidth={2} /></ProgressDial>
+                    <h2>{habits.length ? 'Nothing planned for this day' : 'No habits yet'}</h2>
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setEditingHabit(null);
+                            setShowModal(true);
+                        }}
+                        className="ui-button ui-button--accent"
+                    >
+                        New Habit
+                    </button>
+                </section>
+            ) : (
+                <div className="habit-columns">
+                    {columns.map((sections) => (
+                        <div key={sections[0].key} className="habit-column">
+                            {sections.map((section) => (
+                                <section key={section.key} aria-labelledby={`habits-${section.key}`}>
+                                    <header className="section-head">
+                                        <h2 id={`habits-${section.key}`}>{section.label}</h2>
+                                    </header>
+                                    <div className="habit-group">
+                                        {groupedHabits[section.key].map((habit) => {
                                             const seedInsight = seedInsightByHabitId[habit.id] || null;
                                             const seedEnded = Boolean(seedInsight?.ended);
                                             return (
@@ -370,19 +307,18 @@ const TodayHabits = ({ actionsSlot = null }) => {
                                                     onDelete={handleDelete}
                                                     streak={getHabitStreak(habit.id)}
                                                     seedInsight={seedInsight}
-                                                    index={index}
                                                     disabled={!canEditSelectedDate || seedEnded}
                                                     disabledReason={seedEnded ? 'This seed ended after 4 missed days. Replant a new seed to restart.' : lockedReason}
                                                 />
                                             );
                                         })}
                                     </div>
-                                </div>
-                            );
-                        })}
-                    </div>
-                )}
-            </section>
+                                </section>
+                            ))}
+                        </div>
+                    ))}
+                </div>
+            )}
             <HabitModal
                 isOpen={showModal}
                 onClose={() => {

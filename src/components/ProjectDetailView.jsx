@@ -4,11 +4,12 @@ import { BarButton, MenuButton, PageHeader, RowMenu } from '../ui';
 import TaskModal from './TaskModal';
 import { useProject } from '../context/ProjectContext';
 import { confirmAction } from '../utils/confirm';
+import ProjectStages from './ProjectStages';
+import { getProjectTone, getStageSummaries } from './projectBoardUtils';
 import { NameDialog, WorkTree } from './projectDetailParts';
 import {
     getDoneColumn,
     getPhaseColumns,
-    getPhaseProgress,
     getPhaseTasks,
     getSortedPhases,
     isTaskDone,
@@ -222,7 +223,7 @@ const ProjectDetailView = ({ project, onBack, selectedPhaseId }) => {
                 )}
             />
 
-            <div className="ui-section-title project-board__stages-title">
+            <header className="section-head">
                 <h2>Stages</h2>
                 <RowMenu
                     label="Stage actions"
@@ -232,26 +233,14 @@ const ProjectDetailView = ({ project, onBack, selectedPhaseId }) => {
                         ...(activePhase && sortedPhases.length > 1 ? [{ label: 'Delete Stage', icon: Trash2, destructive: true, onSelect: () => handleDeleteStage(activePhase) }] : []),
                     ]}
                 />
-            </div>
-            <div className="project-stages" role="tablist" aria-label="Stages">
-                {sortedPhases.map((phase, phaseIndex) => {
-                    const isActive = phase.id === safeActivePhaseId;
-                    return (
-                        <button
-                            key={phase.id}
-                            type="button"
-                            role="tab"
-                            aria-selected={isActive}
-                            onClick={() => setActivePhaseId(phase.id)}
-                            className={`project-stage${isActive ? ' is-active' : ''}`}
-                        >
-                            <span className="project-stage__index">{phaseIndex + 1}</span>
-                            <span className="project-stage__name">{phase.name}</span>
-                            <span className="project-stage__progress">{getPhaseProgress(project, phase.id)}%</span>
-                        </button>
-                    );
-                })}
-            </div>
+            </header>
+            <ProjectStages
+                label="Stages"
+                stages={getStageSummaries(project)}
+                activeId={safeActivePhaseId}
+                onSelect={setActivePhaseId}
+                tone={getProjectTone(project)}
+            />
 
             <div className="project-worktrees">
                 {activeColumns.map((column) => {
@@ -260,6 +249,7 @@ const ProjectDetailView = ({ project, onBack, selectedPhaseId }) => {
                     return (
                         <WorkTree
                             key={column.id}
+                            tone={getProjectTone(project)}
                             column={column}
                             tasks={columnTasks}
                             project={project}
@@ -275,8 +265,8 @@ const ProjectDetailView = ({ project, onBack, selectedPhaseId }) => {
                         />
                     );
                 })}
-                <button type="button" className="ui-text-button project-worktrees__add" onClick={() => openWorkTreeDialog()}>
-                    New Work Tree
+                <button type="button" className="project-worktrees__add" onClick={() => openWorkTreeDialog()}>
+                    New work tree
                 </button>
             </div>
 

@@ -1,13 +1,47 @@
-import React, { useMemo, useState } from 'react';
-import { Check, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Check, ChevronDown } from 'lucide-react';
+import { DateLeaf, WeekNav } from '../ui';
 import { useLearning } from '../context/LearningContext';
 import { getScheduleItemsForDate, toLocalDateKey } from '../utils/scheduleOccurrences';
 import { isTaskActive } from '../utils/taskState';
 import ScheduleEventModal from './ScheduleEventModal';
 import TaskEditModal from './TaskEditModal';
-import { formatDuration, formatTime, getItemColor, getMonday } from './weeklyPlanUtils';
+import { getItemTone, getMonday } from './weeklyPlanUtils';
+import { shortTime, spellMinutes } from '../utils/dayDial';
+import { formatWeekRange } from '../utils/weekRange';
+import './weekly-plan.css';
 
-const WeeklyPlan = ({ tasks = [], scheduleItems = [], onCompleteTask, onDeleteScheduleItem, onDeleteTask, onUpdateScheduleItem, onUpdateTask }) => {
+/** One line of a day: when, what, and for how long. Tasks can be ticked off here. */
+const PlanEntry = ({ item, now, done, onOpen, onComplete }) => {
+    const isTask = item.type === 'task';
+    const time = item.displayTime ? new Date(item.displayTime) : null;
+    const over = Boolean(time) && time.getTime() + (isTask ? 0 : item.duration * 60000) <= now;
+    const text = (
+        <>
+            <span className="plan-entry__text">
+                <strong>{item.title}</strong>
+                {item.label && item.label !== item.title && item.label !== 'Other' && <span>{item.label}</span>}
+            </span>
+            <span className="plan-entry__length">{isTask ? (over ? 'Late' : 'Due') : spellMinutes(item.duration)}</span>
+        </>
+    );
+    return (
+        <div className={`plan-entry${done ? ' is-done' : over ? (isTask ? ' is-late' : ' is-past') : ''}`} {...getItemTone(item)}>
+            <span className="plan-entry__time">{time && !Number.isNaN(time.getTime()) ? shortTime(time) : ''}</span>
+            {isTask ? (
+                <button type="button" className="task-check raised-check" aria-pressed={done} onClick={() => onComplete(item)} aria-label={`Complete ${item.title}`}>
+                    <span>{done && <Check size={14} strokeWidth={3} aria-hidden="true" />}</span>
+                </button>
+            ) : <span className="plan-entry__mark" aria-hidden="true"><i className="tone-dot" /></span>}
+            {onOpen
+                ? <button type="button" className="plan-entry__open" onClick={() => onOpen(item)}>{text}</button>
+                : <div className="plan-entry__open">{text}</div>}
+        </div>
+    );
+};
+
+const WeeklyPlan = ({ tasks = [], scheduleItems = [], onCompleteTask, onDeleteScheduleItem, onDeleteTask, onUpdateScheduleItem, onUpdateTask, weekSlot = null }) => {
     const [weekOffset, setWeekOffset] = useState(0);
     const [typeFilter, setTypeFilter] = useState('all');
     const [subjectFilter, setSubjectFilter] = useState('all');
@@ -100,20 +134,8 @@ const WeeklyPlan = ({ tasks = [], scheduleItems = [], onCompleteTask, onDeleteSc
         return grouped;
     }, [visibleItems, weekDates]);
 
-    const weeklyStats = useMemo(() => {
-        const taskCount = visibleItems.filter((item) => item.type === 'task').length;
-        const scheduleCount = visibleItems.filter((item) => item.type === 'schedule').length;
-        const learningCount = visibleItems.filter((item) => item.type === 'learning').length;
-        const minutes = visibleItems.reduce((sum, item) => sum + (Number(item.duration) || 0), 0);
-        const busiest = weekDates
-            .map((date) => ({ date, count: itemsByDate[toLocalDateKey(date)]?.length || 0 }))
-            .sort((a, b) => b.count - a.count)[0];
-
-        return { taskCount, scheduleCount, learningCount, minutes, busiest };
-    }, [itemsByDate, visibleItems, weekDates]);
-
-    const weekLabel = `${weekDates[0].toLocaleDateString([], { month: 'short', day: 'numeric' })} – ${weekDates[6].toLocaleDateString([], { month: 'short', day: 'numeric' })}`;
-    const todayKey = toLocalDateKey(new Date());
+    const now = new Date();
+    const todayKey = toLocalDateKey(now);
 
     const handleItemClick = (item) => {
         if (item.type === 'task') {
@@ -136,28 +158,16 @@ const WeeklyPlan = ({ tasks = [], scheduleItems = [], onCompleteTask, onDeleteSc
     };
 
     return (
-        <div className="week-list">
-            <div className="week-list__toolbar">
-                <div>
-                    <h2 className="week-list__title">{weekLabel}</h2>
-                    <p className="week-list__summary">
-                        {visibleItems.length} {visibleItems.length === 1 ? 'item' : 'items'} · {formatDuration(weeklyStats.minutes)} planned
-                    </p>
-                </div>
-                <div className="week-list__nav">
-                    {weekOffset !== 0 && (
-                        <button type="button" className="ui-text-button" onClick={() => setWeekOffset(0)}>Today</button>
-                    )}
-                    <button type="button" className="ui-round-button" onClick={() => setWeekOffset((prev) => prev - 1)} aria-label="Previous week">
-                        <ChevronLeft size={19} strokeWidth={2.3} />
-                    </button>
-                    <button type="button" className="ui-round-button" onClick={() => setWeekOffset((prev) => prev + 1)} aria-label="Next week">
-                        <ChevronRight size={19} strokeWidth={2.3} />
-                    </button>
-                </div>
-            </div>
-
-            <div className="week-list__filters">
+        <div className="plan-list">
+            {weekSlot && createPortal(
+                <WeekNav
+                    label={formatWeekRange(weekDates)}
+                    onMove={(amount) => setWeekOffset((current) => current + amount)}
+                    onToday={weekOffset === 0 ? null : () => setWeekOffset(0)}
+                />,
+                weekSlot
+            )}
+            <div className="plan-list__filters">
                 <label className="pill-select">
                     <span className="sr-only">Show</span>
                     <select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)}>
@@ -182,72 +192,33 @@ const WeeklyPlan = ({ tasks = [], scheduleItems = [], onCompleteTask, onDeleteSc
                 )}
             </div>
 
-            {weekDates.map((date) => {
-                const dateKey = toLocalDateKey(date);
-                const dayItems = itemsByDate[dateKey] || [];
-                const isToday = dateKey === todayKey;
-                const dayLabel = isToday
-                    ? `Today, ${date.toLocaleDateString([], { month: 'short', day: 'numeric' })}`
-                    : date.toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' });
-
-                return (
-                    <section key={dateKey} className="week-list__day" aria-label={dayLabel}>
-                        <div className={`ui-section-title week-list__day-title${isToday ? ' is-today' : ''}`}>
-                            <h3>{dayLabel}</h3>
-                            {dayItems.length > 0 && <span>{dayItems.length}</span>}
-                        </div>
-
-                        {dayItems.length === 0 ? (
-                            <p className="week-list__free">Free</p>
-                        ) : (
-                            <div className="ui-group">
-                                {dayItems.map((item) => {
-                                    const color = getItemColor(item).color;
-                                    const isTask = item.type === 'task';
-                                    const isLearning = item.type === 'learning';
-                                    const meta = [
-                                        formatTime(item.displayTime),
-                                        item.duration ? formatDuration(item.duration) : null,
-                                        item.label,
-                                    ].filter(Boolean).join(' · ');
-
-                                    return (
-                                        <div
-                                            key={`${item.type}-${item.id}-${item.dateKey}`}
-                                            className={`week-row${completingIds.has(item.id) ? ' is-done' : ''}`}
-                                            style={{ '--event': color }}
-                                        >
-                                            {isTask ? (
-                                                <button
-                                                    type="button"
-                                                    className="week-row__check"
-                                                    onClick={() => completeTask(item)}
-                                                    aria-label={`Complete ${item.title}`}
-                                                >
-                                                    <span><Check size={13} strokeWidth={3.2} aria-hidden="true" /></span>
-                                                </button>
-                                            ) : (
-                                                <span className="week-row__bar" aria-hidden="true" />
-                                            )}
-                                            {isLearning ? (
-                                                <div className="week-row__body">
-                                                    <span className="week-row__title">{item.title}</span>
-                                                    <span className="week-row__meta">{meta}</span>
-                                                </div>
-                                            ) : (
-                                                <button type="button" className="week-row__body" onClick={() => handleItemClick(item)}>
-                                                    <span className="week-row__title">{item.title}</span>
-                                                    <span className="week-row__meta">{meta}</span>
-                                                </button>
-                                            )}
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                        )}
-                    </section>
-                );
-            })}
+            <div className="plan-list__week">
+                {[weekDates.slice(0, 4), weekDates.slice(4)].map((dates) => (
+                    <ol key={toLocalDateKey(dates[0])} className="day-band on-band" role="list">
+                        {dates.map((date) => {
+                            const dateKey = toLocalDateKey(date);
+                            const dayItems = itemsByDate[dateKey] || [];
+                            const isToday = dateKey === todayKey;
+                            const note = [isToday && 'today', !dayItems.length && 'free'].filter(Boolean).join(', ');
+                            return (
+                                <li key={dateKey} className="day-band__day">
+                                    <DateLeaf date={date} />
+                                    <div className="day-band__body">
+                                        <h3 className="day-band__title">
+                                            {date.toLocaleDateString([], { weekday: 'long' })}
+                                            {note && <span className={isToday ? 'is-today' : undefined}>{note}</span>}
+                                        </h3>
+                                        {dayItems.map((item) => (
+                                            <PlanEntry key={`${item.type}-${item.id}-${item.dateKey}`} item={item} now={now} done={completingIds.has(item.id)}
+                                                onOpen={item.type === 'learning' ? null : handleItemClick} onComplete={completeTask} />
+                                        ))}
+                                    </div>
+                                </li>
+                            );
+                        })}
+                    </ol>
+                ))}
+            </div>
 
             <ScheduleEventModal
                 isOpen={Boolean(editingScheduleItem)}
@@ -267,6 +238,5 @@ const WeeklyPlan = ({ tasks = [], scheduleItems = [], onCompleteTask, onDeleteSc
         </div>
     );
 };
-
 
 export default WeeklyPlan;

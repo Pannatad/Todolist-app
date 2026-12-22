@@ -1,12 +1,12 @@
 import { SegmentedControl } from '../ui';
-import { SCHEDULE_ENERGY, scheduleEnergyOf } from '../utils/scheduleEnergy';
+import { SCHEDULE_ENERGY, scheduleEnergyColor, scheduleEnergyOf } from '../utils/scheduleEnergy';
 
 // Segments keyed by color, since a block stores its energy level as its color.
 const ENERGY_ITEMS = SCHEDULE_ENERGY.map(({ label, color }) => ({
     id: color,
     label: (
         <span className="energy-option">
-            <i style={{ '--energy': color }} aria-hidden="true" />
+            <i style={{ '--energy': scheduleEnergyColor(color) }} aria-hidden="true" />
             {label}
         </span>
     )

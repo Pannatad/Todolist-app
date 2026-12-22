@@ -1,0 +1,70 @@
+/* University overview · countdown dials, dates resting on one band, quiet rows. */
+.uni-overview { display: grid; gap: var(--space-3xl); }
+.uni-columns { display: grid; gap: var(--space-3xl) clamp(2.5rem, 6vw, 5rem); }
+.uni-columns > * { min-width: 0; }
+@media (min-width: 64rem) { .uni-columns { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); align-items: start; } }
+
+.uni-count { margin-left: 0.5rem; color: var(--color-muted); font-size: var(--text-base); font-weight: 400; font-variant-numeric: tabular-nums; letter-spacing: 0; }
+.uni-board .uni-quiet { margin: 0; color: var(--color-muted); font-size: var(--text-sm); line-height: 1.5; }
+.uni-link-button { min-height: 2.75rem; border: 0; background: transparent; color: var(--color-muted); padding: 0; font-size: var(--text-sm); font-weight: 450; transition: color 160ms var(--ease-out); }
+.uni-link-button:disabled { opacity: 0.4; }
+
+.uni-copy { display: grid; min-width: 0; gap: 0.125rem; text-align: left; }
+.uni-copy strong { color: var(--color-ink); font-size: var(--text-base); font-weight: 500; letter-spacing: -0.012em; line-height: 1.35; overflow-wrap: anywhere; }
+.uni-meta { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; column-gap: 0.4375rem; color: var(--color-muted); font-size: var(--text-xs); font-variant-numeric: tabular-nums; line-height: 1.45; }
+.uni-meta > span:not(.tone-dot) { margin-left: 0.3125rem; }
+
+/* ── Milestones ─────────────────────────────────────────────────────── */
+.uni-milestones__list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 0.5rem clamp(1.5rem, 4vw, 3rem); margin: 0; padding: 0; list-style: none; }
+.uni-milestone { --dial: 5rem; display: flex; width: 100%; align-items: center; gap: 1.125rem; border: 0; border-radius: 2.5rem; background: transparent; padding: 0; text-align: left; transition: opacity 160ms var(--ease-out); }
+.uni-milestone .mini-dial__face { font-size: 1.6875rem; }
+.uni-milestone strong { font-weight: 600; }
+
+/* ── Agenda ─────────────────────────────────────────────────────────── */
+.uni-agenda__filters { display: flex; flex-wrap: wrap; gap: 0.375rem; }
+
+.uni-entry { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; }
+.uni-entry__open { display: flex; min-width: 0; min-height: 3.25rem; flex: 1; align-items: center; justify-content: space-between; gap: 1rem; border: 0; background: transparent; color: inherit; padding: 0.375rem 0; text-align: left; }
+.uni-entry__time { flex: none; color: var(--color-muted); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.uni-entry__time.is-overdue { color: var(--color-error); font-weight: 500; }
+.uni-entry__time.is-today { color: var(--color-ink); font-weight: 500; }
+.uni-entry__toggle { display: grid; width: 2.75rem; height: 2.75rem; flex: none; margin-right: -0.75rem; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--color-muted); }
+.uni-entry__toggle svg { transition: rotate 220ms var(--ease-ios); }
+.uni-entry__toggle[aria-expanded="true"] svg { rotate: 180deg; }
+.uni-board .uni-entry__notes { width: 100%; max-width: 60ch; margin: 0; color: var(--color-neutral); padding-bottom: 0.625rem; font-size: var(--text-sm); line-height: 1.5; overflow-wrap: anywhere; white-space: pre-line; }
+:is(.uni-entry, .uni-todo__row).is-complete strong { color: var(--color-muted); text-decoration: line-through; }
+:is(.uni-entry__open, .uni-milestone, .uni-link__open):active { opacity: 0.6; }
+
+/* ── To do ──────────────────────────────────────────────────────────── */
+.uni-todo__list { display: grid; margin: 0.5rem 0 0; padding: 0; list-style: none; }
+.uni-todo__row { display: flex; min-width: 0; align-items: center; gap: 0.25rem; }
+.uni-todo__row > .task-check { margin-left: -0.6875rem; }
+.uni-todo__row > .date-leaf { margin: 0.3125rem 0.75rem 0.3125rem 0; }
+.uni-todo .uni-entry__time { max-width: 45%; text-align: right; }
+
+/* ── Links ──────────────────────────────────────────────────────────── */
+.uni-links__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 12.5rem), 1fr)); gap: 0.75rem; }
+.uni-link { position: relative; display: flex; min-width: 0; align-items: center; border-radius: 1.0625rem; }
+/* Keeps an open menu above the tiles below it. */
+.uni-link:is(:focus-within, :has(.row-menu__trigger[aria-expanded="true"])) { z-index: 2; }
+.uni-link__open { display: grid; min-width: 0; min-height: 4rem; flex: 1; align-content: center; color: var(--color-ink); padding: 0.625rem 0 0.625rem 1rem; text-decoration: none; }
+.uni-link__open :is(strong, span) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.uni-link__open strong { font-size: var(--text-base); font-weight: 600; letter-spacing: -0.012em; }
+.uni-link__open span { color: var(--color-muted); font-size: var(--text-xs); }
+
+@media (hover: hover) and (pointer: fine) {
+  .uni-link-button:enabled:hover { color: var(--color-ink); }
+  .uni-entry__toggle:hover { background: var(--color-fill); color: var(--color-ink); }
+  .uni-link .row-menu__trigger { opacity: 0; }
+  .uni-link:is(:hover, :focus-within) .row-menu__trigger { opacity: 1; }
+  .uni-milestone:hover strong, .uni-entry__open:hover strong { text-decoration: underline; text-decoration-color: var(--color-rule-2); text-underline-offset: 0.25em; }
+}
+
+@media (max-width: 47.99rem) {
+  .uni-overview, .uni-columns { gap: var(--space-2xl); }
+  .uni-milestone { --dial: 4.25rem; gap: 1rem; }
+  .uni-milestone .mini-dial__face { font-size: 1.4375rem; }
+  .uni-links__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (prefers-reduced-motion: reduce) { .uni-entry__toggle svg { transition: none; } }

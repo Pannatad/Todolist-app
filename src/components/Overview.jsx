@@ -1,5 +1,5 @@
 /* eslint-disable react-hooks/purity */
-import { useEffect, useMemo, useState } from 'react';
+import { createElement, useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, NotebookPen, Sunrise } from 'lucide-react';
 import { useTask } from '../context/TaskContext';
 import { useGoal } from '../context/GoalContext';
@@ -11,31 +11,39 @@ import { useHabit } from '../context/HabitContext';
 import { useChatContext } from '../context/ChatContext';
 import { useScheduleTemplates } from '../context/ScheduleTemplateContext';
 import { useDayPlans } from '../context/DayPlanContext';
-import { getScheduleItemsForDate, toLocalDateKey } from '../utils/scheduleOccurrences';
+import { getScheduleItemsForDate, toLocalDateKey, toScheduleEntries } from '../utils/scheduleOccurrences';
 import { buildAssistantSuggestions } from '../services/assistantSuggestions';
 import ScheduleEventModal from './ScheduleEventModal';
 import TaskModal from './TaskModal';
 import AgentConfirmationModal from './AgentConfirmationModal';
 import DailyRitualModal from './DailyRitualModal';
-import TodaySchedule from './today/TodaySchedule';
+import DayBoard from './today/DayBoard';
 import TodayAssistant from './today/TodayAssistant';
-import DayTasks from './today/DayTasks';
 import { nextOpening } from '../utils/todayQueue';
 import { isTaskCompleted, getTaskChunkEstimate } from '../utils/taskState';
 import { toast } from '../ui/Toast';
 import SecretarySheet from './today/secretary/SecretarySheet';
 import { useAgentCommands } from './today/useAgentCommands';
 import { updateFocus } from '../utils/dayPlan';
-import { BarButton, PageHeader } from '../ui';
+import { PageHeader } from '../ui';
 import './today/today.css';
+import './today/day-board.css';
 
 function AssistantFace() {
   return (
-    <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true" fill="currentColor">
+    <svg width="20" height="20" viewBox="0 0 32 32" aria-hidden="true" fill="currentColor">
       <path fillRule="evenodd" d="M16 4C7.7 4 2 8 2 15c0 4.1 2.1 7 5.5 9l-.9 4.1c-.2 1 .7 1.5 1.5 1l5.6-3.2 2.3.1c8.3 0 14-4 14-11S24.3 4 16 4Zm-4.5 7a2 2 0 0 0-2 2v4a2 2 0 0 0 4 0v-4a2 2 0 0 0-2-2Zm9 0a2 2 0 0 0-2 2v4a2 2 0 0 0 4 0v-4a2 2 0 0 0-2-2Z" />
     </svg>
   );
 }
+
+// Labeled beside the title on wide screens, icon-only in the bar on small ones.
+const HeaderTool = ({ icon: Icon, label, hint = label, className = '', ...props }) => (
+  <button type="button" className={`bar-button today-tool ${className}`.trim()} aria-label={hint} title={hint} {...props}>
+    {createElement(Icon, { size: 18, strokeWidth: 2, 'aria-hidden': true })}
+    <span className="today-tool__label">{label}</span>
+  </button>
+);
 
 const Overview = ({ onNavigate }) => {
   const { tasks, addTask, updateTask, deleteTask, completeTask, restoreTask, scheduleItems, addScheduleItem, updateScheduleItem, deleteScheduleItem } = useTask();
@@ -89,16 +97,8 @@ const Overview = ({ onNavigate }) => {
   const previousPlan = getPlan(toLocalDateKey(previousDate));
 
   const todaySchedule = useMemo(() => getScheduleItemsForDate(scheduleItems || [], now), [now, scheduleItems]);
-  // One sorted list of {item, start, end} drives the timeline and energy ribbon.
-  const entries = useMemo(() => (
-    todaySchedule
-      .map((item) => {
-        const start = item.displayTime ? new Date(item.displayTime) : new Date(item.startTime || item.start_time);
-        return { item, start, end: new Date(start.getTime() + (item.duration || 60) * 60000) };
-      })
-      .filter((entry) => !Number.isNaN(entry.start.getTime()))
-      .sort((left, right) => left.start - right.start)
-  ), [todaySchedule]);
+  // One sorted list of {item, start, end} drives the dial and the schedule.
+  const entries = useMemo(() => toScheduleEntries(todaySchedule), [todaySchedule]);
 
   const todaysHabits = useMemo(() => getHabitsForDate(now), [getHabitsForDate, now]);
   const habitItems = useMemo(() => todaysHabits.map((habit) => ({
@@ -192,56 +192,41 @@ const Overview = ({ onNavigate }) => {
     || { id: 'brief', message: 'Brief me on today', prompt: 'Summarize my day.' };
   const current = entries.find(entry => entry.start <= now && entry.end > now);
   const next = entries.find(entry => entry.start > now);
-  const headline = current || next;
-  const time = date => date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  const dateLabel = now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
+  const left = entries.filter(entry => entry.end > now);
+  const lastEnd = new Date(Math.max(...left.map(entry => entry.end)));
+  const summary = !entries.length ? 'Nothing scheduled'
+    : !left.length ? 'Everything on today’s schedule is behind you'
+    : `${left.length} ${left.length === 1 ? 'event' : 'events'} left, free after ${lastEnd.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
 
   return (
     <div className="today-page today-home">
       <PageHeader
-        eyebrow={dateLabel}
-        title={headline?.item.title || (entries.length ? 'No more events' : 'Open schedule')}
-        subtitle={headline && (
-          <>
-            <strong>{current ? 'Now' : 'Up next'}</strong> · {time(headline.start)} – {time(headline.end)}
-            {current && next && <span>Next · {next.item.title} at {time(next.start)}</span>}
-          </>
-        )}
+        title={<>{now.toLocaleDateString([], { weekday: 'long' })} <span className="today-date">{now.toLocaleDateString([], { month: 'long', day: 'numeric' })}</span></>}
+        subtitle={summary}
         actions={(
           <>
-            <BarButton icon={AssistantFace} className="assistant-launch" tone="primary" label="AI assistant" onClick={() => setShowAssistant(true)}
-              aria-haspopup="dialog" aria-expanded={showAssistant} />
-            <BarButton
-              icon={NotebookPen}
-              label={`Secretary: ${secretary.message}`}
-              onClick={() => setShowSecretary(true)}
-              aria-haspopup="dialog"
-              aria-expanded={showSecretary}
-            />
-            <BarButton
-              icon={ritualCompletedAt ? CheckCircle2 : Sunrise}
-              label={ritualCompletedAt ? 'Daily ritual done' : 'Start daily ritual'}
-              className={ritualCompletedAt ? 'is-active' : ''}
-              onClick={() => setShowDailyRitual(true)}
-            />
+            <HeaderTool icon={NotebookPen} label="Briefing" hint={`Secretary: ${secretary.message}`}
+              onClick={() => setShowSecretary(true)} aria-haspopup="dialog" aria-expanded={showSecretary} />
+            <HeaderTool icon={ritualCompletedAt ? CheckCircle2 : Sunrise} label={ritualCompletedAt ? 'Ritual done' : 'Daily ritual'}
+              hint={ritualCompletedAt ? 'Daily ritual done' : 'Start daily ritual'}
+              onClick={() => setShowDailyRitual(true)} />
+            <HeaderTool icon={AssistantFace} label="Assistant" hint="AI assistant" className="is-lead"
+              onClick={() => setShowAssistant(true)} aria-haspopup="dialog" aria-expanded={showAssistant} />
           </>
         )}
       />
 
-      <div className="day-board" key={todayKey}>
-        <TodaySchedule entries={entries} now={now} current={current} onOpen={openSchedule}
-          onCreate={date => schedule(null, null, date)} tasks={tasks} eventLinks={links.events} onToggle={toggleTask} />
-        <DayTasks plan={dayPlan} previousPlan={previousPlan} date={now} now={now}
-          tasks={tasks} entries={entries} events={scheduleItems} links={links} edit={editPlan} changeFocus={changeFocus}
-          onAdd={addTask} onOpen={openTask} onToggle={toggleTask} onSchedule={schedule}
-          onLater={later} onAll={() => onNavigate('tasks')} />
-      </div>
+      <DayBoard key={todayKey} entries={entries} now={now} current={current} next={next} plan={dayPlan} previousPlan={previousPlan}
+        tasks={tasks} events={scheduleItems} links={links} edit={editPlan} changeFocus={changeFocus}
+        onOpenEvent={openSchedule} onCreateEvent={(date, minutes) => schedule(null, minutes && { minutes }, date)}
+        onAdd={addTask} onOpen={openTask} onToggle={toggleTask} onSchedule={schedule}
+        onLater={later} onAll={() => onNavigate('tasks')} />
       {showAssistant && <TodayAssistant links={links} now={now} initialDay={todayKey} onClose={() => setShowAssistant(false)} onToggle={toggleTask} />}
       <SecretarySheet open={showSecretary} onClose={() => setShowSecretary(false)} now={now} onOpenTask={openTask} onOpenSchedule={openSchedule} chatSuggestion={secretary} onAskChat={() => askAgent(secretary.prompt)} />
       <DailyRitualModal isOpen={showDailyRitual} onClose={() => setShowDailyRitual(false)} profile={profile} tasks={tasks} scheduleItems={scheduleItems} habits={todaysHabits} getHabitLog={getHabitLog} logHabit={logHabit} addScheduleItem={addScheduleItem} onOpenTask={openTask} onNavigate={onNavigate} onAskAgent={(action) => { sendMessage(action); openSidebar(); }} onComplete={setRitualCompletedAt} />
-      <ScheduleEventModal key={selectedScheduleItem?.id || draft?.date.getTime() || 'new'} isOpen={showScheduleModal}
+      <ScheduleEventModal key={`event-${selectedScheduleItem?.id || draft?.date.getTime() || 'new'}`} isOpen={showScheduleModal}
         onClose={closeSchedule} onSave={saveSchedule} defaults={draft?.defaults} onDelete={selectedScheduleItem?.id ? async (_id, options) => { await deleteScheduleItem(selectedScheduleItem.id, options); closeSchedule(); } : null} event={selectedScheduleItem} selectedDate={selectedScheduleItem ? undefined : draft?.date || todayStart} />
-      <TaskModal key={selectedTask?.id || 'new'} isOpen={showTaskModal} onClose={closeTask} onSave={(data) => { if (selectedTask?.id) updateTask(selectedTask.id, data); else addTask(data); closeTask(); }} initialData={selectedTask} mode={selectedTask ? 'edit' : 'create'} />
+      <TaskModal key={`task-${selectedTask?.id || 'new'}`} isOpen={showTaskModal} onClose={closeTask} onSave={(data) => { if (selectedTask?.id) updateTask(selectedTask.id, data); else addTask(data); closeTask(); }} initialData={selectedTask} mode={selectedTask ? 'edit' : 'create'} />
       <AgentConfirmationModal isOpen={agent.showAgentModal} onClose={agent.clearAgent} onConfirm={agent.execute} onClarifyResponse={(response) => { agent.clearAgent(); agent.submit(response); }} onEditPrompt={(prompt) => { agent.clearAgent(); agent.setOriginalPrompt(prompt); agent.submit(prompt); }} onNavigate={onNavigate} actionPlan={agent.agentPlan} isExecuting={agent.isExecutingActions} originalPrompt={agent.originalPrompt} />
     </div>
   );

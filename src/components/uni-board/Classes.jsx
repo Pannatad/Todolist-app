@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { BookOpen, ChevronLeft, Pencil, Trash2 } from 'lucide-react';
-import { RowMenu } from '../../ui';
+import { ProgressDial, RowMenu } from '../../ui';
 import { CLASS_ITEM_KINDS, checklistFor } from './classItems';
 import { confirmAction } from '../../utils/confirm';
 import ClassEditor from './ClassEditor';
@@ -47,16 +47,16 @@ export default function Classes({ data, tasks, addTask, updateTask, deleteTask, 
       {(error || data.error) && <div className="uni-board-load-error uni-classes-error" role="alert"><span>{error || data.error.message}</span>{data.error && <button type="button" onClick={data.retry}>Retry</button>}</div>}
       {data.isLoading ? <div className="uni-board-skeleton-list" aria-label="Loading classes"><span className="uni-board-skeleton-row" /><span className="uni-board-skeleton-row" /></div> : <>
         <aside className="uni-classes-sidebar" aria-label="Your classes">
-          <div className="ui-section-title uni-classes-title"><h2>Your Classes</h2><button type="button" className="ui-text-button" disabled={Boolean(data.error)} onClick={() => setAdding(!adding)}>{adding ? 'Cancel' : 'Add'}</button></div>
+          <div className="section-head"><h2>Your Classes</h2><button type="button" className="uni-link-button" disabled={Boolean(data.error)} onClick={() => setAdding(!adding)}>{adding ? 'Cancel' : 'Add'}</button></div>
           {adding && <form className="uni-classes-add uni-board-sheet-form" onSubmit={(event) => {
             event.preventDefault(); run(async () => { const created = await data.addClass(name); setSelectedId(created.id); setName(''); setAdding(false); requestAnimationFrame(() => heading.current?.focus()); });
           }}><label><span>Class name or course code</span><input className="uni-board-input" autoFocus required value={name} onChange={(event) => setName(event.target.value)} placeholder="COMP 1023" /></label><button className="uni-board-primary-button" disabled={busy}>{busy ? 'Saving…' : 'Create class'}</button></form>}
           <div className="uni-classes-list">{data.classes.map((item) => {
             const revision = checklistFor(tasks, item.id, 'revision');
             const openClassEditor = (mode) => { setSelectedId(item.id); setClassEditor(mode); setError(''); };
-            return <div className={`uni-classes-course-row${item.id === selectedId ? ' is-selected' : ''}`} key={item.id}>
+            return <div className={`uni-classes-course-row${item.id === selectedId ? ' is-selected sun-raised' : ''}`} key={item.id}>
               <button type="button" ref={item.id === selectedId ? selectedButton : null} className="uni-classes-course" aria-current={item.id === selectedId ? 'true' : undefined} onClick={() => { setSelectedId(item.id); setError(''); requestAnimationFrame(() => heading.current?.focus()); }}>
-                <BookOpen size={18} aria-hidden="true" /><span><strong>{item.name}</strong><small>{revision.total ? `${revision.completed.length} of ${revision.total} topics revised` : 'No revision topics yet'}</small></span>
+                <ProgressDial value={revision.total ? revision.completed.length / revision.total : 0} tone="emerald">{item.name.trim().charAt(0).toUpperCase()}</ProgressDial><span><strong>{item.name}</strong><small>{revision.total ? `${revision.completed.length} of ${revision.total} topics revised` : 'No revision topics yet'}</small></span>
               </button>
               <RowMenu label={`Actions for ${item.name}`} items={[
                 { label: 'Rename', icon: Pencil, onSelect: () => openClassEditor('edit') },
@@ -64,7 +64,7 @@ export default function Classes({ data, tasks, addTask, updateTask, deleteTask, 
               ]} />
             </div>;
           })}</div>
-          {!data.classes.length && <p className="ui-empty-card uni-classes-empty">No classes yet.</p>}
+          {!data.classes.length && <p className="uni-quiet">No classes yet.</p>}
         </aside>
         <div className="uni-classes-detail">
           {course ? <>
@@ -77,7 +77,7 @@ export default function Classes({ data, tasks, addTask, updateTask, deleteTask, 
               completed, status: completed ? 'harvested' : 'growing', completedAt: completed ? new Date().toISOString() : null, completed_at: completed ? new Date().toISOString() : null,
             }))} />)}
             <ClassAnnouncements items={data.announcements.filter((item) => item.class_id === course.id)} onEdit={edit} onDelete={removeItem} busy={busy} onPin={(item) => run(() => data.saveAnnouncement(course.id, { ...item, pinned: !item.pinned }, item.id))} />
-          </> : <div className="uni-classes-placeholder"><BookOpen size={28} aria-hidden="true" /><h2>Choose a class</h2></div>}
+          </> : <div className="uni-classes-placeholder"><ProgressDial><BookOpen strokeWidth={2} /></ProgressDial><h2>Choose a class</h2></div>}
         </div>
       </>}
       {classEditor && course && <ClassEditor key={`${course.id}-${classEditor}`} course={course} mode={classEditor} onClose={() => setClassEditor(null)} onRename={data.renameClass} onDelete={async (id) => { await data.deleteClass(id); setSelectedId(null); }} />}
