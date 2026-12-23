@@ -277,6 +277,39 @@
   color: var(--color-accent);
 }
 
+/* ── Header buttons ─────────────────────────────────────────────────── */
+/* Pieces raised off the page, like the dial's face. The main one is ink. */
+.app-shell :where(.large-title__actions, .nav-bar) .bar-button {
+  background: linear-gradient(calc(atan2(var(--sun-y), var(--sun-x)) - 90deg), var(--face-lit) 30%, var(--face-shade));
+  box-shadow: 0 0 0 0.5px rgb(var(--face-shadow) / 0.1), 0 1px 2px rgb(var(--face-shadow) / 0.12), 0 4px 10px -2px rgb(var(--face-shadow) / 0.16);
+  transition: scale 260ms var(--ease-ios), translate 260ms var(--ease-ios), box-shadow 260ms var(--ease-out), opacity 200ms var(--ease-out);
+}
+
+.app-shell :where(.large-title__actions, .nav-bar) .bar-button--primary {
+  background: linear-gradient(color-mix(in srgb, var(--color-accent) 82%, #fff), var(--color-accent) 70%);
+  color: var(--color-accent-ink);
+  box-shadow: inset 0 0.5px 0 rgb(255 255 255 / 0.28), 0 1px 2px rgb(var(--face-shadow) / 0.3), 0 5px 12px -3px rgb(var(--face-shadow) / 0.45);
+}
+
+.app-shell :where(.large-title__actions, .nav-bar) .bar-button:active { scale: 0.94; translate: 0 0; transform: none; }
+.bar-button.is-arriving { animation: bar-button-arrive 420ms var(--ease-ios) backwards; }
+@keyframes bar-button-arrive { from { opacity: 0; scale: 0.6; } }
+
+.bar-button__text { display: none; }
+
+@media (min-width: 64rem) {
+  .large-title__actions .bar-button { width: 2.5rem; height: 2.5rem; }
+  .large-title__actions .bar-button.has-text { display: inline-flex; width: auto; align-items: center; gap: 0.4375rem; padding: 0 1.0625rem 0 0.8125rem; }
+  .bar-button__text { display: inline; font-size: var(--text-sm); font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; }
+}
+
+.glyph { flex: none; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; transition: rotate 380ms var(--ease-ios); }
+.glyph--more, .glyph .glyph__solid { fill: currentColor; }
+.glyph--more { stroke: none; }
+.glyph--more circle { transition: translate 280ms var(--ease-ios); }
+.glyph .glyph__solid { stroke-width: 1.4; }
+[aria-expanded="true"] > .glyph--plus { rotate: 135deg; }
+
 /* 44px hit area around the 36px visual. */
 .bar-button::after,
 .nav-avatar::after,
@@ -566,6 +599,11 @@
   gap: var(--space-xs);
 }
 
+/* A menu beside the close button is its twin. */
+.ui-sheet__actions .bar-button { width: 1.875rem; height: 1.875rem; background: var(--color-fill); color: var(--color-muted); box-shadow: none; }
+.ui-sheet__actions .bar-button::after { inset: -0.4375rem -0.25rem; }
+.ui-sheet__actions .bar-button .glyph { width: 1rem; height: 1rem; }
+
 .ui-sheet__close {
   width: 1.875rem;
   height: 1.875rem;
@@ -745,6 +783,21 @@
     filter: brightness(0.97);
   }
 
+  .app-shell :where(.large-title__actions, .nav-bar) .bar-button:not(:disabled, :active):hover {
+    translate: 0 -1px;
+    box-shadow: 0 0 0 0.5px rgb(var(--face-shadow) / 0.1), 0 2px 4px rgb(var(--face-shadow) / 0.12), 0 8px 18px -4px rgb(var(--face-shadow) / 0.26);
+    filter: none;
+  }
+
+  .app-shell :where(.large-title__actions, .nav-bar) .bar-button--primary:not(:disabled, :active):hover {
+    box-shadow: inset 0 0.5px 0 rgb(255 255 255 / 0.32), 0 2px 4px rgb(var(--face-shadow) / 0.3), 0 10px 20px -5px rgb(var(--face-shadow) / 0.55);
+  }
+
+  :not([aria-expanded="true"]):hover > .glyph--plus { rotate: 90deg; }
+  :hover > .glyph--undo { rotate: -30deg; }
+  :hover > .glyph--more circle:first-child { translate: -1px; }
+  :hover > .glyph--more circle:last-child { translate: 1px; }
+
   .ui-sheet__close:hover {
     background: var(--color-fill-strong);
   }
@@ -796,6 +849,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .glyph, .glyph circle, .large-title__actions .bar-button, .nav-bar .bar-button { transition: none; }
+  .bar-button.is-arriving { animation: none; }
+
   .ui-sheet__surface,
   .ui-sheet[data-closing] .ui-sheet__surface,
   .ui-toast,
@@ -1518,16 +1574,6 @@
 .form-field__suffix {
   flex: 0 0 auto;
   color: var(--color-muted);
-}
-
-.form-duration {
-  display: flex;
-  margin-left: auto;
-  gap: var(--space-md);
-}
-
-.form-duration select {
-  flex: 0 0 auto;
 }
 
 .form-field--value input[type="number"] {

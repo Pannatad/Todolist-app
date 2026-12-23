@@ -6,6 +6,8 @@ import { confirmAction } from '../utils/confirm';
 import { DEFAULT_SCHEDULE_PRIORITY, normalizeSchedulePriority } from '../utils/schedulePriority';
 import SchedulePriorityField from './SchedulePriorityField';
 import ScheduleEnergyField from './ScheduleEnergyField';
+import WhenField from './when/WhenField';
+import DateRow from './when/DateRow';
 import { DEFAULT_ENERGY_COLOR } from '../utils/scheduleEnergy';
 import { useWeekTargetLabels } from '../context/WeekPlanContext';
 
@@ -21,7 +23,6 @@ const RECURRENCE_OPTIONS = [
 const DAYS_OF_WEEK = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const CATEGORY_OPTIONS = ['Work', 'Study', 'Personal', 'Health', 'Errands', 'Social', 'Other'];
 const EMPTY_DEFAULTS = {};
-const MAX_DURATION_HOURS = 23;
 
 const formatOccurrenceLabel = (dateString) => {
     if (!dateString) return '';
@@ -97,7 +98,7 @@ const ScheduleEventModal = ({
                 recurrenceType: event.recurrence_type || 'none',
                 recurrenceInterval: event.recurrence_interval || 1,
                 recurrenceDaysOfWeek: event.recurrence_days_of_week || [],
-                recurrenceEndDate: event.recurrence_end_date || '',
+                recurrenceEndDate: String(event.recurrence_end_date || '').slice(0, 10),
                 notes: source.notes || '',
                 priority: normalizeSchedulePriority(source.priority),
                 // Apply assistant suggestions only in the initial scope.
@@ -113,7 +114,12 @@ const ScheduleEventModal = ({
                 color: defaults.color || prev.color,
                 category: defaults.category || prev.category,
                 notes: defaults.notes || '',
-                priority: normalizeSchedulePriority(defaults.priority)
+                priority: normalizeSchedulePriority(defaults.priority),
+                // The sheet stays mounted, so clear the last event's repeat.
+                recurrenceType: 'none',
+                recurrenceInterval: 1,
+                recurrenceDaysOfWeek: [],
+                recurrenceEndDate: ''
             }));
         }
     }, [event, selectedDate, isOpen, editScope, canCustomizeDay, defaults]);
@@ -222,14 +228,6 @@ const ScheduleEventModal = ({
 
     if (!isOpen) return null;
 
-    // Duration is picked as hours + minutes (5-minute steps); odd saved values stay selectable.
-    const totalMinutes = Math.max(0, Number(formData.duration) || 60);
-    const durationHours = Math.floor(totalMinutes / 60);
-    const durationMinutes = totalMinutes % 60;
-    const hourOptions = [...new Set([...Array.from({ length: MAX_DURATION_HOURS + 1 }, (_, h) => h), durationHours])].sort((a, b) => a - b);
-    const minuteOptions = [...new Set([...Array.from({ length: 12 }, (_, i) => i * 5), durationMinutes])].sort((a, b) => a - b);
-    // A block needs some length: 0 hr 0 min snaps to 5 min.
-    const setDuration = (hours, minutes) => setFormData((prev) => ({ ...prev, duration: hours * 60 + minutes || 5 }));
     const submitLabel = isSubmitting ? 'Saving…' : !event ? 'Add' : isDayScope ? (editScope === 'weekday' ? `Save ${weekdayLabel}s` : 'Save This Day') : 'Save';
 
     return (
@@ -237,7 +235,7 @@ const ScheduleEventModal = ({
             open={isOpen}
             onClose={onClose}
             title={event ? 'Edit Event' : itemKind === 'flexible_shell' ? 'New Flexible Shell' : parentItemId ? 'New Nested Event' : 'New Event'}
-            className="form-sheet"
+            className="form-sheet event-sheet"
         >
             <form onSubmit={handleSubmit} className="form-stack">
                 {canCustomizeDay && (
@@ -278,44 +276,16 @@ const ScheduleEventModal = ({
                     />
                 </div>
 
-                <div className="form-group">
-                    {!isDayScope && (
-                        <label className="form-field form-field--value">
-                            <span className="form-field__label">Date</span>
-                            <input
-                                type="date"
-                                value={formData.date}
-                                onChange={(e) => setFormData({ ...formData, date: e.target.value })}
-                            />
-                        </label>
-                    )}
-                    <label className="form-field form-field--value">
-                        <span className="form-field__label">Starts</span>
-                        <input
-                            type="time"
-                            value={formData.startTime}
-                            onChange={(e) => setFormData({ ...formData, startTime: e.target.value })}
-                        />
-                    </label>
-                    <div className="form-field form-field--value">
-                        <span className="form-field__label">Duration</span>
-                        <div className="form-duration">
-                            <select
-                                value={durationHours}
-                                onChange={(e) => setDuration(parseInt(e.target.value, 10), durationMinutes)}
-                                aria-label="Duration hours"
-                            >
-                                {hourOptions.map((h) => <option key={h} value={h}>{h} hr</option>)}
-                            </select>
-                            <select
-                                value={durationMinutes}
-                                onChange={(e) => setDuration(durationHours, parseInt(e.target.value, 10))}
-                                aria-label="Duration minutes"
-                            >
-                                {minuteOptions.map((m) => <option key={m} value={m}>{m} min</option>)}
-                            </select>
-                        </div>
-                    </div>
+                <div className="form-group is-when">
+                    <WhenField
+                        date={isDayScope ? occurrenceDate : formData.date}
+                        startTime={formData.startTime}
+                        duration={formData.duration}
+                        color={formData.color}
+                        event={event}
+                        showDate={!isDayScope}
+                        onChange={(update) => setFormData((prev) => ({ ...prev, ...update(prev) }))}
+                    />
                 </div>
 
                 <div className="form-group">
@@ -382,14 +352,12 @@ const ScheduleEventModal = ({
                             </div>
                         )}
                         {formData.recurrenceType !== 'none' && (
-                            <label className="form-field form-field--value">
-                                <span className="form-field__label">End Repeat</span>
-                                <input
-                                    type="date"
-                                    value={formData.recurrenceEndDate}
-                                    onChange={(e) => setFormData({ ...formData, recurrenceEndDate: e.target.value })}
-                                />
-                            </label>
+                            <DateRow
+                                label="End Repeat"
+                                value={formData.recurrenceEndDate}
+                                min={formData.date}
+                                onChange={(recurrenceEndDate) => setFormData((prev) => ({ ...prev, recurrenceEndDate }))}
+                            />
                         )}
                     </div>
                 )}
@@ -406,9 +374,11 @@ const ScheduleEventModal = ({
                     </label>
                 </div>
 
-                <button type="submit" disabled={!formData.title.trim() || isSubmitting} className="ui-button ui-button--accent form-submit">
-                    {submitLabel}
-                </button>
+                <div className="form-dock">
+                    <button type="submit" disabled={!formData.title.trim() || isSubmitting} className="ui-button ui-button--accent form-submit">
+                        {submitLabel}
+                    </button>
+                </div>
 
                 {(event && onDelete) || (isDayScope && event?._hasOverride) ? (
                     <div className="form-group">

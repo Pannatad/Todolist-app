@@ -6,7 +6,7 @@ import ProjectMindMap from './ProjectMindMap';
 import ProjectDetailView from './ProjectDetailView';
 import { confirmAction } from '../utils/confirm';
 import { ProjectCalendar } from './ProjectCalendar';
-import { BarButton, PageHeader, RowMenu, SegmentedControl } from '../ui';
+import { BarButton, PageHeader, PlusGlyph, RowMenu, SegmentedControl } from '../ui';
 import { AIProjectModal, EmptyProjectMap, ProjectPlanModal, ProjectRow } from './projectBoardParts';
 import { buildProjectPayload, EMPTY_MANUAL_PROJECT, getDaysUntil, getPhaseStats, getProjectDeadline, getProjectStats, getSortedPhases } from './projectBoardUtils';
 import './projects.css';
@@ -50,8 +50,9 @@ const ProjectBoards = () => {
             <BarButton icon={Calendar} label="Project calendar" onClick={() => setView('calendar')} />
             <RowMenu
                 variant="bar"
-                icon={Plus}
+                icon={PlusGlyph}
                 label="New project"
+                text="New project"
                 items={[
                     { label: 'New Project', icon: Plus, onSelect: () => setShowManualProjectModal(true) },
                     { label: 'Plan with the Agent', icon: Sparkles, onSelect: () => setShowNewProjectModal(true) },

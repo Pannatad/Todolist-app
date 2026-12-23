@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CalendarClock, ChevronDown, Plus } from 'lucide-react';
-import { BarButton, Sheet } from '../../ui';
+import { BarButton, PlusGlyph, Sheet } from '../../ui';
 import { toast } from '../../ui/Toast';
 import { ALL_KINDS, getKindLabel, isScheduleKind } from './constants';
 import { buildUniversityItemInput } from './universityItemInput';
@@ -85,7 +85,7 @@ const QuickAdd = ({ addTask, addScheduleItem }) => {
 
   return (
     <>
-      <BarButton icon={Plus} tone="primary" label="Add university item" onClick={() => setIsOpen(true)} />
+      <BarButton icon={PlusGlyph} tone="primary" label="Add university item" text="Add" onClick={() => setIsOpen(true)} />
 
       <Sheet open={isOpen} onClose={closeComposer} title="New Item" className="uni-board-quick-add-sheet">
         <form className="uni-board-composer__form" onSubmit={submit}>

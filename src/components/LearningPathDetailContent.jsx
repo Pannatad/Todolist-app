@@ -11,7 +11,7 @@ import {
     Sparkles,
     Unlock,
 } from 'lucide-react';
-import { PageHeader, ProgressDial, RowMenu, SegmentedControl } from '../ui';
+import { PageHeader, PlusGlyph, ProgressDial, RowMenu, SegmentedControl } from '../ui';
 import AITopicGenerator from './AITopicGenerator';
 import { describeTarget } from './learningTrackerUtils';
 import { DAYS_SHORT, TOPIC_FILTERS } from './learningPathDetailUtils';
@@ -89,8 +89,9 @@ const LearningPathDetailContent = ({ view }) => {
                 actions={(
                     <RowMenu
                         variant="bar"
-                        icon={Plus}
+                        icon={PlusGlyph}
                         label="Add topic"
+                        text="Add topic"
                         items={[
                             { label: 'New Topic', icon: Plus, onSelect: handleAddTopic },
                             { label: 'Generate with the Agent', icon: Sparkles, onSelect: () => setShowAIGenerator(true) },
@@ -168,7 +169,7 @@ const LearningPathDetailContent = ({ view }) => {
                         </div>
                     )}
 
-                    <div className={visibleTopics.length > 0 ? 'check-band on-band' : undefined} data-tone={path.color || 'purple'}>
+                    <div className={visibleTopics.length > 0 ? 'check-list' : undefined} data-tone={path.color || 'purple'}>
                         {pathTopics.length === 0 ? (
                             <div className="learning-empty">
                                 <ProgressDial><Plus strokeWidth={2} /></ProgressDial>
@@ -188,7 +189,7 @@ const LearningPathDetailContent = ({ view }) => {
                         )}
 
                         {pathTopics.length > 0 && !reordering && (
-                            <button type="button" onClick={handleAddTopic} className="check-band__add">
+                            <button type="button" onClick={handleAddTopic} className="check-list__add">
                                 <span aria-hidden="true"><Plus size={16} strokeWidth={2.4} /></span>
                                 New topic
                             </button>

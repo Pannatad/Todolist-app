@@ -2,6 +2,7 @@ import { Reorder } from 'framer-motion';
 import { Check, Play, Plus, X } from 'lucide-react';
 import { confirmAction } from '../utils/confirm';
 import { ChunkReorderItem } from './gardenTaskRows';
+import DueRow from './when/DueRow';
 
 const GardenSidebar = ({ view }) => {
     const { addChunk, addNestedSubtask, chunkTotalMinutes, clearSelectedTask, completedChunks, deleteChunk, onCompleteTask, onDeleteTask, deleteNestedSubtask, existingSubjects, expandedChunkIds, formatEstimatedTime, isTaskSaving, newChunkEstimate, newChunkTitle, newNestedDrafts, reorderChunks, saveChunkOrder, saveTaskDetails, selectedChunks, selectedTask, setFocusTask, setNewChunkEstimate, setNewChunkTitle, taskDraft, toggleChunkExpanded, updateChunk, updateNestedSubtask, updateNestedDraft, updateTaskDraft, visibleChunks } = view;
@@ -17,14 +18,12 @@ const GardenSidebar = ({ view }) => {
                 <button type="button" className="task-detail-close" onClick={clearSelectedTask} aria-label="Close task details"><X size={18} /></button>
             </div>
             <div className="task-detail-grid">
-                <label><span>Due date</span><input type="date" value={taskDraft.date} onChange={(event) => commit({ date: event.target.value })} /></label>
-                <label><span>Time</span><input type="time" value={taskDraft.time} onChange={(event) => commit({ time: event.target.value })} disabled={!taskDraft.date} /></label>
+                <DueRow key={selectedTask.id} date={taskDraft.date} time={taskDraft.time} onChange={commit} settle={450} />
                 <label><span>Category</span><input value={taskDraft.subject} onChange={(event) => updateTaskDraft({ subject: event.target.value })} onBlur={() => commit()} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur(); } }} list="garden-task-categories" placeholder="None" /><datalist id="garden-task-categories">{existingSubjects.map((subject) => <option key={subject} value={subject} />)}</datalist></label>
                 <div><span>Estimate</span><output>{formatEstimatedTime(chunkTotalMinutes) || 'No estimate'}</output></div>
             </div>
             <div className="task-detail-actions">
                 {isTaskSaving && <span className="task-detail-saving" aria-live="polite">Saving…</span>}
-                {taskDraft.date && <button type="button" className="ui-text-button" onClick={() => commit({ date: '', time: '09:00' })}>Clear due date</button>}
             </div>
         </section>
         <div className="form-group task-detail-quick">

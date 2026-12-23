@@ -56,7 +56,7 @@
 .project-board .section-head .row-menu { margin-right: -0.5rem; }
 .project-worktrees { display: grid; gap: var(--space-2xl) clamp(2rem, 5vw, 4rem); margin-top: var(--space-2xl); }
 .project-worktree { min-width: 0; }
-.project-task { display: grid; min-height: 3.5rem; grid-template-columns: 2.75rem minmax(0, 1fr) 2.75rem; align-items: center; column-gap: 0.75rem; }
+.project-task { display: grid; min-height: 3.5rem; grid-template-columns: 2.75rem minmax(0, 1fr) 2.75rem; align-items: center; column-gap: 0.375rem; }
 .project-task__body { display: grid; min-width: 0; min-height: 2.75rem; align-content: center; gap: 0.0625rem; border: 0; background: transparent; color: inherit; padding: 0.375rem 0; text-align: start; }
 .project-task__body:active { opacity: 0.6; }
 .project-task__title { color: var(--color-ink); font-size: var(--text-base); font-weight: 500; letter-spacing: -0.012em; line-height: 1.35; overflow-wrap: anywhere; }

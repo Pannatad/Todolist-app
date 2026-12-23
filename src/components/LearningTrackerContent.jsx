@@ -1,6 +1,6 @@
 import { AnimatePresence, motion as Motion } from 'framer-motion';
 import { Archive, ChevronRight, Minus, Plus, Search, Settings } from 'lucide-react';
-import { BarButton, PageHeader, ProgressDial, SegmentedControl } from '../ui';
+import { BarButton, PageHeader, PlusGlyph, ProgressDial, SegmentedControl } from '../ui';
 import LearningPathCard from './LearningPathCard';
 import LearningPathModal from './LearningPathModal';
 import SubjectProgressDashboard from './SubjectProgressDashboard';
@@ -59,7 +59,7 @@ const LearningTrackerContent = ({
                 actions={(
                     <>
                         <BarButton icon={Settings} label="Learning settings" aria-expanded={showSettings} onClick={() => setShowSettings(!showSettings)} />
-                        <BarButton icon={Plus} tone="primary" label="New path" disabled={!canStart} onClick={openNewPath} />
+                        <BarButton icon={PlusGlyph} tone="primary" label="New path" text="New path" disabled={!canStart} onClick={openNewPath} />
                     </>
                 )}
             />

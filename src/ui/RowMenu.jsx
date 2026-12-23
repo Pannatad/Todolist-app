@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { MoreHorizontal } from 'lucide-react';
 import { BarButton } from './PageHeader';
+import { MoreGlyph } from './glyphs';
 
 /**
  * Trailing "…" button on a list row that opens a small iOS menu of actions.
  * With variant="bar" the trigger is a primary bar button showing `icon`;
  * variant="plain" uses a plain bar button.
  */
-export const RowMenu = ({ label, items = [], disabled = false, variant = 'row', icon = null }) => {
+export const RowMenu = ({ label, items = [], disabled = false, variant = 'row', icon = null, text = '' }) => {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef(null);
 
@@ -31,9 +31,10 @@ export const RowMenu = ({ label, items = [], disabled = false, variant = 'row', 
     <div className={`row-menu row-menu--${variant}`} ref={wrapRef}>
       {variant !== 'row' ? (
         <BarButton
-          icon={icon || MoreHorizontal}
+          icon={icon || MoreGlyph}
           tone={variant === 'bar' ? 'primary' : 'plain'}
           label={label}
+          text={text}
           aria-haspopup="menu"
           aria-expanded={open}
           disabled={disabled}
@@ -49,7 +50,7 @@ export const RowMenu = ({ label, items = [], disabled = false, variant = 'row', 
           disabled={disabled}
           onClick={() => setOpen((value) => !value)}
         >
-          <MoreHorizontal size={19} aria-hidden="true" />
+          <MoreGlyph size={17} />
         </button>
       )}
       {open && (

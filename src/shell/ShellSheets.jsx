@@ -62,7 +62,7 @@ export const MoreSheet = ({ open, onClose, selectedTab, onSelect }) => (
             onClick={() => onSelect(tab.id)}
           >
             <span className="ui-list-row__icon" style={{ background: tab.tint }} aria-hidden="true">
-              <Icon size={18} strokeWidth={2.2} />
+              <Icon size={20} />
             </span>
             <span className="ui-list-row__title">{tab.label}</span>
             <ChevronRight size={18} className="shell-chevron" aria-hidden="true" />

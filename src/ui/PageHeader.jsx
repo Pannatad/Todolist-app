@@ -75,19 +75,20 @@ export const PageHeader = ({ title, eyebrow, subtitle, actions = null, showAccou
   );
 };
 
-/** Circular bar button (iOS 26 style) for navigation-bar actions. */
-export const BarButton = ({ icon, label, onClick, tone = 'plain', className = '', ...props }) => {
+/** Round button for a page's header. `text` spells the action out where there is room. */
+export const BarButton = ({ icon, label, text = '', onClick, tone = 'plain', className = '', ...props }) => {
   const Icon = icon;
   return (
     <button
       type="button"
-      className={`bar-button bar-button--${tone} ${className}`.trim()}
+      className={`bar-button bar-button--${tone}${text ? ' has-text' : ''} ${className}`.trim()}
       onClick={onClick}
       aria-label={label}
       title={label}
       {...props}
     >
       <Icon size={19} strokeWidth={2.3} aria-hidden="true" />
+      {text && <span className="bar-button__text" aria-hidden="true">{text}</span>}
     </button>
   );
 };

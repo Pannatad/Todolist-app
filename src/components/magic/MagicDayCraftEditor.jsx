@@ -1,10 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
     ArrowUp,
     CalendarDays,
     ChevronDown,
-    ChevronLeft,
-    ChevronRight,
     Minus,
     Plus,
     Trash2
@@ -26,7 +24,10 @@ import { confirmAction } from '../../utils/confirm';
 import { DEFAULT_SCHEDULE_PRIORITY, normalizeSchedulePriority, schedulePriorityClass, schedulePriorityLabel } from '../../utils/schedulePriority';
 import SchedulePriorityField from '../SchedulePriorityField';
 import { ScheduleEnergyControl } from '../ScheduleEnergyField';
-import { DEFAULT_ENERGY_COLOR, scheduleEnergyColor } from '../../utils/scheduleEnergy';
+import { DEFAULT_ENERGY_COLOR, energyLoad, scheduleEnergyColor } from '../../utils/scheduleEnergy';
+import { clampLength, clockLabel, fromClock, lengthLabel, toClock, turnBetween } from '../../utils/clockTime';
+import DayPicker from '../when/DayPicker';
+import SpanField from '../when/SpanField';
 
 const SUGGESTIONS = [
     'A focused deep-work morning',
@@ -39,6 +40,9 @@ const PANES = [
 ];
 const EMPTY_BLOCKS = [];
 const DEFAULT_DATE = new Date();
+// A drafted block starts and ends on the day being planned.
+const WHOLE_DAY = { from: 0, to: 1440 };
+const ACTIVITY_LENGTHS = [5, 10, 15, 20, 30, 45, 60, 90];
 
 const createCraftBlock = (startTime = '09:00', duration = 60) => ({
     id: createScheduleId('block'),
@@ -53,23 +57,38 @@ const createCraftBlock = (startTime = '09:00', duration = 60) => ({
     children: []
 });
 
-const createCraftChild = (parent) => ({
-    id: createScheduleId('child'),
-    title: '',
-    startTime: parent.startTime,
-    duration: Math.min(30, Number(parent.duration) || 30),
-    category: parent.category || 'Other',
-    color: parent.color || DEFAULT_ENERGY_COLOR,
-    notes: ''
-});
+// A new activity starts where the last one in the block ends, if there is room.
+const createCraftChild = (parent) => {
+    const from = fromClock(parent.startTime);
+    const to = from + (Number(parent.duration) || 60);
+    const free = parent.children.reduce((latest, child) => Math.max(latest, fromClock(child.startTime) + (Number(child.duration) || 0)), from);
+    const start = to - free >= 5 ? free : from;
+    return {
+        id: createScheduleId('child'),
+        title: '',
+        startTime: toClock(start),
+        duration: Math.min(30, to - start),
+        category: parent.category || 'Other',
+        color: parent.color || DEFAULT_ENERGY_COLOR,
+        notes: ''
+    };
+};
+
+const readSpan = (item) => ({ start: fromClock(item.startTime), length: clampLength(Number(item.duration) || 60) });
+const writeSpan = ({ start, length }) => ({ startTime: toClock(start), duration: length });
+
+// Moving a flexible block takes the activities inside it along.
+const moveBlock = (block, span) => {
+    const shift = turnBetween(fromClock(block.startTime), span.start);
+    return {
+        ...writeSpan(span),
+        ...(shift && block.children?.length
+            ? { children: block.children.map((child) => ({ ...child, startTime: toClock(fromClock(child.startTime) + shift) })) }
+            : null)
+    };
+};
 
 const dateFromKey = (dateKey) => new Date(`${dateKey}T12:00:00`);
-
-const shiftDateKey = (dateKey, days) => {
-    const date = dateFromKey(dateKey);
-    date.setDate(date.getDate() + days);
-    return toLocalDateKey(date);
-};
 
 const formatDate = (dateKey, options = { weekday: 'long', month: 'long', day: 'numeric' }) => (
     dateFromKey(dateKey).toLocaleDateString([], options)
@@ -283,51 +302,49 @@ const DayTimeline = ({ open, visible, dateKey, blocks, existingBlocks, activeId,
     );
 };
 
-const DurationStepper = ({ value, max, onChange }) => {
-    const [draft, setDraft] = useState(null);
-    const minutes = Number(value);
-    const step = (direction) => onChange(Math.max(1, Math.min(max, minutes + direction * 15)));
-
-    const editMinutes = (event) => {
-        const text = event.target.value;
-        if (!/^\d{0,4}$/.test(text)) return;
-        setDraft(text);
-        if (Number(text) > 0) onChange(Math.min(max, Number(text)));
-    };
+// One activity inside a flexible block. Its time opens under it.
+const ActivityRow = ({ child, bounds, onChange, onRemove }) => {
+    const [open, setOpen] = useState(false);
+    const { start, length } = readSpan(child);
 
     return (
-        <div className="craft-stepper">
-            <button type="button" onClick={() => step(-1)} disabled={minutes <= 1} aria-label="Shorter by 15 minutes">
-                <Minus size={16} strokeWidth={2.4} aria-hidden="true" />
-            </button>
-            <input
-                type="text"
-                inputMode="numeric"
-                aria-label="Duration in minutes"
-                value={draft ?? minutes}
-                onFocus={(event) => event.target.select()}
-                onChange={editMinutes}
-                onBlur={() => setDraft(null)}
-                onKeyDown={(event) => {
-                    if (event.key === 'Enter') event.currentTarget.blur();
-                }}
-            />
-            <button type="button" onClick={() => step(1)} disabled={minutes >= max} aria-label="Longer by 15 minutes">
-                <Plus size={16} strokeWidth={2.4} aria-hidden="true" />
-            </button>
+        <div className="date-row craft-child">
+            <div className="form-field">
+                <button type="button" className="form-remove" onClick={onRemove} aria-label={`Remove ${child.title || 'activity'}`}>
+                    <Minus size={14} strokeWidth={3} aria-hidden="true" />
+                </button>
+                <input
+                    value={child.title}
+                    onChange={(event) => onChange(() => ({ title: event.target.value }))}
+                    placeholder="Activity"
+                    aria-label="Activity name"
+                />
+                <button type="button" className="craft-child__when" aria-expanded={open} onClick={() => setOpen((current) => !current)}>
+                    <span>{clockLabel(start)}</span><span>{lengthLabel(length)}</span>
+                </button>
+            </div>
+            <div className={`date-row__fold${open ? ' is-open' : ''}`} inert={!open}>
+                <div>
+                    <SpanField start={start} length={length} bounds={bounds} lengths={ACTIVITY_LENGTHS} dial={false}
+                        onChange={(next) => onChange((previous) => writeSpan(next(readSpan(previous))))} />
+                </div>
+            </div>
         </div>
     );
 };
 
-const BlockCard = ({ block, open, conflict, autoFocus, onToggle, onChange, onRemove }) => {
+const BlockCard = ({ block, open, conflict, busy, nowMinute, autoFocus, onToggle, onChange, onRemove }) => {
     const span = blockSpan(block);
     const isShell = block.kind === SCHEDULE_ITEM_KINDS.FLEXIBLE_SHELL;
     const title = block.title?.trim();
-    const start = minutesFromTime(block.startTime) ?? 0;
+    const { start, length } = readSpan(block);
     const priority = normalizeSchedulePriority(block.priority);
-    const updateChild = (childId, updates) => onChange({
-        children: block.children.map((child) => child.id === childId ? { ...child, ...updates } : child)
-    });
+    const updateChild = (childId, update) => onChange((previous) => ({
+        children: previous.children.map((child) => child.id === childId ? { ...child, ...update(child) } : child)
+    }));
+    // Saving leaves out activities that overlap or reach past the block, so say which.
+    const kept = isShell && open ? sanitizeMagicTemplateBlocks([{ ...block, title: 'Block' }])[0]?.children || [] : [];
+    const leftOut = isShell && open ? block.children.filter((child) => child.title?.trim() && !kept.some(({ id }) => id === child.id)) : [];
 
     return (
         <li className={`craft-block${open ? ' is-open' : ''}`} data-block-id={block.id} style={{ '--craft-color': scheduleEnergyColor(block.color) }}>
@@ -341,7 +358,6 @@ const BlockCard = ({ block, open, conflict, autoFocus, onToggle, onChange, onRem
                             aria-label="Block title"
                             autoFocus={autoFocus}
                         />
-                        {conflict && <span className="craft-block__conflict">Overlaps {conflict}</span>}
                     </div>
                     <button type="button" onClick={onToggle} aria-label="Collapse block" aria-expanded="true">
                         <ChevronDown className="craft-block__chevron" size={18} aria-hidden="true" />
@@ -365,21 +381,12 @@ const BlockCard = ({ block, open, conflict, autoFocus, onToggle, onChange, onRem
 
             {open && (
                 <div className="craft-block__editor">
+                    <div className="when-field">
+                        <SpanField start={start} length={length} color={scheduleEnergyColor(block.color)} busy={busy} nowMinute={nowMinute} bounds={WHOLE_DAY}
+                            onChange={(next) => onChange((previous) => moveBlock(previous, next(readSpan(previous))))} />
+                        <p className="when-field__clash" role="status">{conflict && `Overlaps ${conflict}`}</p>
+                    </div>
                     <div className="form-group craft-block__fields">
-                        <div className="craft-block__timing">
-                            <label className="form-field">
-                                <span className="form-field__label">Start time</span>
-                                <input type="time" value={block.startTime} onChange={(event) => onChange({ startTime: event.target.value })} />
-                            </label>
-                            <div className="form-field">
-                                <span className="form-field__label">Duration (min)</span>
-                                <DurationStepper
-                                    value={block.duration}
-                                    max={1440 - start}
-                                    onChange={(duration) => onChange({ duration })}
-                                />
-                            </div>
-                        </div>
                         <SchedulePriorityField value={priority} onChange={(next) => onChange({ priority: next })} />
                         <div className="form-field form-field--priority">
                             <span className="form-field__label">Energy</span>
@@ -403,39 +410,13 @@ const BlockCard = ({ block, open, conflict, autoFocus, onToggle, onChange, onRem
                             <p className="form-section-label">Inside this block</p>
                             <div className="form-group">
                                 {block.children.map((child) => (
-                                    <div key={child.id} className="form-field craft-child">
-                                        <button
-                                            type="button"
-                                            className="form-remove"
-                                            onClick={() => onChange({ children: block.children.filter((item) => item.id !== child.id) })}
-                                            aria-label={`Remove ${child.title || 'activity'}`}
-                                        >
-                                            <Minus size={14} strokeWidth={3} aria-hidden="true" />
-                                        </button>
-                                        <input
-                                            value={child.title}
-                                            onChange={(event) => updateChild(child.id, { title: event.target.value })}
-                                            placeholder="Activity"
-                                            aria-label="Activity name"
-                                        />
-                                        <input
-                                            type="time"
-                                            className="craft-child__time"
-                                            value={child.startTime}
-                                            onChange={(event) => updateChild(child.id, { startTime: event.target.value })}
-                                            aria-label="Activity start"
-                                        />
-                                        <input
-                                            type="number"
-                                            className="craft-child__minutes"
-                                            min="5"
-                                            step="5"
-                                            value={child.duration}
-                                            onChange={(event) => updateChild(child.id, { duration: Number(event.target.value) })}
-                                            aria-label="Activity minutes"
-                                        />
-                                        <span className="form-field__suffix">m</span>
-                                    </div>
+                                    <ActivityRow
+                                        key={child.id}
+                                        child={child}
+                                        bounds={{ from: start, to: start + length }}
+                                        onChange={(update) => updateChild(child.id, update)}
+                                        onRemove={() => onChange({ children: block.children.filter((item) => item.id !== child.id) })}
+                                    />
                                 ))}
                                 <button
                                     type="button"
@@ -445,7 +426,11 @@ const BlockCard = ({ block, open, conflict, autoFocus, onToggle, onChange, onRem
                                     Add activity
                                 </button>
                             </div>
-                            <p className="form-note">Smaller activities that happen within this time.</p>
+                            <p className={`form-note${leftOut.length ? ' is-error' : ''}`} role="status">
+                                {leftOut.length
+                                    ? `${leftOut.map((child) => child.title.trim()).join(' and ')} ${leftOut.length === 1 ? "doesn't" : "don't"} fit in this block, so ${leftOut.length === 1 ? "it won't" : "they won't"} be saved.`
+                                    : 'Smaller activities that happen within this time.'}
+                            </p>
                         </>
                     )}
                     <button type="button" className="craft-block__delete" onClick={onRemove}>
@@ -477,7 +462,7 @@ const MagicDayCraftEditor = ({
     const [assistantInput, setAssistantInput] = useState(initialAssistantPrompt);
     const [assistantMessage, setAssistantMessage] = useState(null);
     const [assistantBusy, setAssistantBusy] = useState(false);
-    const datePickerRef = useRef(null);
+    const [parked, setParked] = useState(null);
     const listRef = useRef(null);
 
     useEffect(() => {
@@ -499,28 +484,29 @@ const MagicDayCraftEditor = ({
     const existingBlocks = useMemo(() => occurrencesToMagicTemplateBlocks(
         getScheduleItemsForDate(events, dateFromKey(dateKey))
     ), [events, dateKey]);
-    const sortedBlocks = useMemo(() => [...blocks].sort((first, second) => (
-        (minutesFromTime(first.startTime) ?? Infinity) - (minutesFromTime(second.startTime) ?? Infinity)
-    )), [blocks]);
+    // The open block keeps its place in the list while its start changes, so it does
+    // not jump away under the pointer. It moves once it is closed.
+    if ((parked?.id ?? null) !== expandedId) {
+        const block = blocks.find(({ id }) => id === expandedId);
+        setParked(block ? { id: block.id, startTime: block.startTime } : null);
+        if (!block && expandedId) setExpandedId(null);
+    }
+    const sortedBlocks = useMemo(() => {
+        const place = (block) => minutesFromTime(block.id === parked?.id ? parked.startTime : block.startTime) ?? Infinity;
+        return [...blocks].sort((first, second) => place(first) - place(second));
+    }, [blocks, parked]);
+    // What the open block has to fit around: the day as it is, and the rest of the draft.
+    const busy = useMemo(() => [...existingBlocks, ...blocks.filter(({ id }) => id !== expandedId)].flatMap((block) => {
+        const span = blockSpan(block);
+        return span ? [{ key: block.id, from: span.start, to: span.end, color: scheduleEnergyColor(block.color) }] : [];
+    }), [existingBlocks, blocks, expandedId]);
+    const loadFor = useCallback((key) => energyLoad(getScheduleItemsForDate(events, dateFromKey(key))), [events]);
     const totalMinutes = useMemo(() => validBlocks.reduce((sum, block) => sum + Number(block.duration || 0), 0), [validBlocks]);
     const untitledCount = blocks.filter((block) => !block.title?.trim()).length;
     const hasDraft = validBlocks.length > 0;
-    const todayKey = toLocalDateKey(new Date());
-
-    const weekDays = useMemo(() => {
-        const anchor = dateFromKey(dateKey);
-        const mondayOffset = (anchor.getDay() + 6) % 7;
-        return Array.from({ length: 7 }, (_, index) => {
-            const key = shiftDateKey(dateKey, index - mondayOffset);
-            const date = dateFromKey(key);
-            return {
-                key,
-                weekday: date.toLocaleDateString([], { weekday: 'narrow' }),
-                day: date.getDate(),
-                busy: getScheduleItemsForDate(events, date).length > 0
-            };
-        });
-    }, [dateKey, events]);
+    const now = new Date();
+    const todayKey = toLocalDateKey(now);
+    const nowMinute = dateKey === todayKey ? now.getHours() * 60 + now.getMinutes() : null;
 
     const conflicts = useMemo(() => {
         const result = new Map();
@@ -585,7 +571,7 @@ const MagicDayCraftEditor = ({
     };
 
     const updateBlock = (id, updates) => setBlocks((items) => (
-        items.map((block) => block.id === id ? { ...block, ...updates } : block)
+        items.map((block) => block.id === id ? { ...block, ...(typeof updates === 'function' ? updates(block) : updates) } : block)
     ));
 
     const removeBlock = (id) => {
@@ -598,16 +584,6 @@ const MagicDayCraftEditor = ({
         if (hasDraft && !confirmAction('Clear every block in this draft?')) return;
         setBlocks([]);
         setExpandedId(null);
-    };
-
-    const openDatePicker = () => {
-        const input = datePickerRef.current;
-        if (!input) return;
-        try {
-            input.showPicker();
-        } catch {
-            input.focus();
-        }
     };
 
     const draftWithAssistant = async () => {
@@ -670,6 +646,7 @@ const MagicDayCraftEditor = ({
             open={open}
             onClose={onClose}
             title="Craft a day"
+            description={`${formatDate(dateKey)}${existingBlocks.length ? `, ${existingBlocks.length} already scheduled` : ''}`}
             className="magic-day-craft-sheet"
             actions={(
                 <RowMenu
@@ -683,51 +660,9 @@ const MagicDayCraftEditor = ({
             )}
         >
             <div className="craft">
-                <header className="craft-date">
-                    <div className="craft-date__top">
-                        <div className="craft-date__title">
-                            <strong>{formatDate(dateKey)}</strong>
-                            {existingBlocks.length > 0 && <span>{existingBlocks.length} already scheduled</span>}
-                        </div>
-                        <div className="craft-date__nav">
-                            <button type="button" onClick={() => setDateKey(shiftDateKey(dateKey, -7))} aria-label="Previous week">
-                                <ChevronLeft size={19} aria-hidden="true" />
-                            </button>
-                            <button type="button" onClick={openDatePicker} aria-label="Pick a date">
-                                <CalendarDays size={17} aria-hidden="true" />
-                            </button>
-                            <button type="button" onClick={() => setDateKey(shiftDateKey(dateKey, 7))} aria-label="Next week">
-                                <ChevronRight size={19} aria-hidden="true" />
-                            </button>
-                            <input
-                                ref={datePickerRef}
-                                type="date"
-                                className="craft-date__picker"
-                                value={dateKey}
-                                onChange={(event) => event.target.value && setDateKey(event.target.value)}
-                                tabIndex={-1}
-                                aria-hidden="true"
-                            />
-                        </div>
-                    </div>
-                    <div className="craft-week" role="radiogroup" aria-label="Day to plan">
-                        {weekDays.map((day) => (
-                            <button
-                                key={day.key}
-                                type="button"
-                                role="radio"
-                                aria-checked={day.key === dateKey}
-                                aria-label={formatDate(day.key)}
-                                className={`craft-week__day${day.key === dateKey ? ' is-selected' : ''}${day.key === todayKey ? ' is-today' : ''}`}
-                                onClick={() => setDateKey(day.key)}
-                            >
-                                <span>{day.weekday}</span>
-                                <strong>{day.day}</strong>
-                                <i className={day.busy ? 'is-busy' : ''} aria-hidden="true" />
-                            </button>
-                        ))}
-                    </div>
-                </header>
+                <div className="craft-date">
+                    <DayPicker value={dateKey} onChange={setDateKey} loadFor={loadFor} label="Day to plan" />
+                </div>
 
                 <SegmentedControl
                     className="craft-panes"
@@ -805,6 +740,8 @@ const MagicDayCraftEditor = ({
                                         block={block}
                                         open={expandedId === block.id}
                                         conflict={conflicts.get(block.id)}
+                                        busy={busy}
+                                        nowMinute={nowMinute}
                                         autoFocus={focusId === block.id}
                                         onToggle={() => setExpandedId((current) => current === block.id ? null : block.id)}
                                         onChange={(updates) => updateBlock(block.id, updates)}

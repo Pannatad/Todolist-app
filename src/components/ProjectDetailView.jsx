@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowUpDown, Edit3, Plus, Trash2 } from 'lucide-react';
-import { BarButton, MenuButton, PageHeader, RowMenu } from '../ui';
+import { BarButton, MenuButton, PageHeader, PlusGlyph, RowMenu } from '../ui';
 import TaskModal from './TaskModal';
 import { useProject } from '../context/ProjectContext';
 import { confirmAction } from '../utils/confirm';
@@ -218,7 +218,7 @@ const ProjectDetailView = ({ project, onBack, selectedPhaseId }) => {
                                 ],
                             }]}
                         />
-                        <BarButton icon={Plus} tone="primary" label="New task" onClick={() => handleAddTask()} />
+                        <BarButton icon={PlusGlyph} tone="primary" label="New task" text="New task" onClick={() => handleAddTask()} />
                     </>
                 )}
             />

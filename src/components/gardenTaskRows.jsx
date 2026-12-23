@@ -1,6 +1,7 @@
+import { useEffect, useRef, useState } from 'react';
 import { Reorder, useDragControls } from 'framer-motion';
 import { Check, ChevronDown, Flag, GripVertical, MessageCircle, Pencil, Play, Trash2, X } from 'lucide-react';
-import { RowMenu } from '../ui';
+import { CheckRing, RowMenu } from '../ui';
 import { getColorForSubject } from '../constants/subjects';
 import { getTaskChunkEstimate, normalizeTaskSubtasks } from '../utils/taskState';
 import { describeDue } from './taskDueFormat';
@@ -65,9 +66,12 @@ const ChunkReorderItem = ({ chunk, expandedChunkIds, newNestedDraft, onAddNested
     );
 };
 
+// Long enough to see the ring fill, short enough not to wait for.
+const TICK_TIME = 620;
+
 /**
- * One task: its check, title and details, and when it is due. The ring around
- * the check fills with its steps, in the color of its category. See describeDue
+ * One task: its check, title and details, and when it is due. The rim of
+ * its ring fills with its steps, in the color of its category. See describeDue
  * for what `dueMode` changes.
  */
 const TaskListRow = ({ task, now, pinned, onPin, isCompleted = false, dueMode = 'date', onComplete, onDelete, onRequestAIHelp, onRestore, onSelect, onStartFocus }) => {
@@ -78,13 +82,39 @@ const TaskListRow = ({ task, now, pinned, onPin, isCompleted = false, dueMode = 
     const hasMeta = Boolean(task.subject) || steps.length > 0 || estimate > 0;
     const showSteps = steps.length > 0 && !isCompleted;
 
+    // Ticking plays out before the task leaves the list. Leaving the page in the
+    // middle still finishes it.
+    const [ticked, setTicked] = useState(false);
+    const finish = useRef(null);
+    const timer = useRef(null);
+    useEffect(() => () => {
+        window.clearTimeout(timer.current);
+        finish.current?.();
+    }, []);
+    const tick = () => {
+        if (finish.current) {
+            // A second press takes it back.
+            window.clearTimeout(timer.current);
+            finish.current = null;
+            setTicked(false);
+            return;
+        }
+        setTicked(true);
+        finish.current = () => {
+            finish.current = null;
+            // If saving fails the task is still here, so it goes back to open.
+            Promise.resolve(onComplete(task.id)).finally(() => setTicked(false));
+        };
+        timer.current = window.setTimeout(() => finish.current?.(), TICK_TIME);
+    };
+
     return (
-        <div className={`task-item${due?.isLate ? ' is-late' : ''}${isCompleted ? ' is-done' : ''}${showSteps ? ' has-steps' : ''}`}
-            data-tone={getColorForSubject(task.subject).tone} style={showSteps ? { '--steps': doneSteps / steps.length } : undefined}>
-            <button type="button" className="task-check raised-check" aria-pressed={isCompleted}
+        <div className={`task-item${due?.isLate ? ' is-late' : ''}${isCompleted || ticked ? ' is-done' : ''}`}
+            data-tone={getColorForSubject(task.subject).tone}>
+            <button type="button" className="task-check" aria-pressed={isCompleted || ticked}
                 aria-label={`${isCompleted ? 'Restore' : 'Complete'} ${task.title}`}
-                onClick={() => isCompleted ? onRestore(task.id) : onComplete(task.id)}>
-                <span>{isCompleted && <Check size={14} strokeWidth={3} aria-hidden="true" />}</span>
+                onClick={() => isCompleted ? onRestore(task.id) : tick()}>
+                <CheckRing steps={showSteps ? doneSteps / steps.length : null} />
             </button>
             <button type="button" className="task-item__open" disabled={isCompleted} onClick={() => onSelect(task.id)}>
                 <span className="task-item__title">{task.title || 'Untitled task'}</span>

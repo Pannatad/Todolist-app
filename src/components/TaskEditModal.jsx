@@ -3,6 +3,7 @@ import { toast } from '../ui/Toast';
 import { Sheet } from '../ui';
 import { confirmAction } from '../utils/confirm';
 import { toDateInputValue, toTimeInputValue } from './weeklyPlanUtils';
+import DueRow from './when/DueRow';
 
 const TaskEditModal = ({ task, isOpen, onClose, onDelete, onSave }) => {
     const [formData, setFormData] = useState({
@@ -68,14 +69,7 @@ const TaskEditModal = ({ task, isOpen, onClose, onDelete, onSave }) => {
                 </div>
 
                 <div className="form-group">
-                    <label className="form-field form-field--value">
-                        <span className="form-field__label">Date</span>
-                        <input type="date" value={formData.date} onChange={(event) => setFormData({ ...formData, date: event.target.value })} />
-                    </label>
-                    <label className="form-field form-field--value">
-                        <span className="form-field__label">Time</span>
-                        <input type="time" value={formData.time} onChange={(event) => setFormData({ ...formData, time: event.target.value })} />
-                    </label>
+                    <DueRow key={task?.id} date={formData.date} time={formData.time} onChange={(due) => setFormData((prev) => ({ ...prev, ...due }))} />
                     <label className="form-field form-field--value">
                         <span className="form-field__label">Duration</span>
                         <input

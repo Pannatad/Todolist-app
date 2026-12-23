@@ -3,7 +3,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion as Motion } from 'framer-motion';
 import { Plus } from 'lucide-react';
-import { BarButton, ProgressDial, WeekBand } from '../ui';
+import { BarButton, PlusGlyph, ProgressDial, WeekBand } from '../ui';
 import HabitCard from './HabitCard';
 import HabitModal from './HabitModal';
 import HabitNotesModal from './HabitNotesModal';
@@ -178,9 +178,10 @@ const TodayHabits = ({ actionsSlot = null }) => {
         <div className="habit-today">
             {actionsSlot && createPortal(
                 <BarButton
-                    icon={Plus}
+                    icon={PlusGlyph}
                     tone="primary"
                     label="New habit"
+                    text="New habit"
                     onClick={() => {
                         setEditingHabit(null);
                         setShowModal(true);

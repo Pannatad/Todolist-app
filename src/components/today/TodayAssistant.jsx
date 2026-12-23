@@ -13,6 +13,8 @@ import { updateTopTask } from '../../utils/dayPlan';
 import { confirmAction } from '../../utils/confirm';
 import PrioritySuggestions from './PrioritySuggestions';
 import ScheduleEventModal from '../ScheduleEventModal';
+import DueRow from '../when/DueRow';
+import { defaultDueTime } from '../../utils/dueTime';
 import todayCommand from '../../../ios/Daybook/Planner/TodayCommands.js';
 import './assistant.css';
 
@@ -51,8 +53,10 @@ function TaskReview({ task, command, day, close, saved }) {
   const { tasks, addTask, updateTask, deleteTask } = useTask();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const [date, setDate] = useState(command.date || key(task?.deadline) || (task && !command.time ? '' : day));
-  const time = command.time || (task?.deadline ? clock(new Date(task.deadline)) : '09:00');
+  const [due, setDue] = useState({
+    date: command.date || key(task?.deadline) || (task && !command.time ? '' : day),
+    time: command.time || (task?.deadline ? clock(new Date(task.deadline)) : defaultDueTime(command.date || day)),
+  });
   const save = async event => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -61,7 +65,7 @@ function TaskReview({ task, command, day, close, saved }) {
     setSaving(true);
     try {
       const data = { title, subject: form.get('category').trim() || null, description: form.get('notes').trim(),
-        deadline: date ? date + 'T' + (form.get('time') || '09:00') : null,
+        deadline: due.date ? due.date + 'T' + due.time : null,
         estimatedTime: Number(form.get('minutes')) || null };
       if (task) await updateTask(task.id, data);
       else if (!await addTask(data)) throw new Error();
@@ -79,8 +83,7 @@ function TaskReview({ task, command, day, close, saved }) {
     <form className="form-stack" onSubmit={save}>
       <div className="form-group">
         <label className="form-field"><input required name="title" placeholder="Task name" aria-label="Task name" defaultValue={command.title ?? task?.title} /></label>
-        <label className="form-field form-field--value">Due date<input type="date" value={date} onChange={e => setDate(e.target.value)} /></label>
-        {date && <label className="form-field form-field--value">Time<input type="time" name="time" defaultValue={time} /></label>}
+        <DueRow {...due} onChange={setDue} />
         <label className="form-field form-field--value">Category<input name="category" list="assistant-categories" placeholder="Choose or type" defaultValue={command.category ?? task?.subject ?? ''} /></label>
         <datalist id="assistant-categories">{[...new Set(['Study','Work','Personal', ...tasks.map(t => t.subject).filter(Boolean)])].map(s => <option value={s} key={s} />)}</datalist>
         <label className="form-field form-field--value">Minutes<input name="minutes" type="number" min="0" defaultValue={command.minutes ?? task?.estimatedTime} /></label>

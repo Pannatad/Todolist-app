@@ -1,9 +1,10 @@
 import { useMemo } from 'react';
-import { MessageCircle, UserRound } from 'lucide-react';
+import { UserRound } from 'lucide-react';
 import { useHabit } from '../context/HabitContext';
 import { useTask } from '../context/TaskContext';
 import { angleOfMinute, minuteOfDay, pointAt } from '../utils/dayDial';
 import { toLocalDateKey } from '../utils/scheduleOccurrences';
+import { AgentIcon } from './navIcons';
 import { navStatus } from './navStatus';
 import { useMinute } from './sunlight';
 import { TABS } from './tabs';
@@ -67,7 +68,7 @@ const Sidebar = ({ selectedTab, onSelect, onAgent, onAccount, account }) => {
       <div className="sidebar__brand"><SunMark angle={angle} />Personal Agent</div>
 
       <button type="button" className="sidebar__ask" onClick={onAgent}>
-        <MessageCircle size={17} strokeWidth={2} aria-hidden="true" />
+        <AgentIcon />
         <span>Ask your agent</span>
       </button>
 
@@ -85,7 +86,7 @@ const Sidebar = ({ selectedTab, onSelect, onAgent, onAccount, account }) => {
               title={status[tab.id]?.label ? `${tab.label}: ${status[tab.id].label}` : undefined}
               onClick={() => onSelect(tab.id)}
             >
-              <Icon size={19} strokeWidth={2} aria-hidden="true" />
+              <Icon />
               <span className="sidebar__label">{tab.label === 'Uni' ? 'University' : tab.label}</span>
               <Status status={status[tab.id]} />
             </button>

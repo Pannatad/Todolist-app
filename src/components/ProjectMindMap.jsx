@@ -2,7 +2,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Minus, Plus, SlidersHorizontal, Star, Trash2, X } from 'lucide-react';
 import { useProject } from '../context/ProjectContext';
-import { BarButton, MenuButton, PageHeader, RowMenu, Sheet } from '../ui';
+import { BarButton, MenuButton, PageHeader, PlusGlyph, RowMenu, Sheet } from '../ui';
 import { confirmAction } from '../utils/confirm';
 import ProjectMindMapGraph from './ProjectMindMapGraph';
 
@@ -273,7 +273,7 @@ const ProjectMindMap = ({ project, onBack }) => {
                                 ],
                             }]}
                         />
-                        <BarButton icon={Plus} tone="primary" label="New task" onClick={() => setShowAddTask(true)} />
+                        <BarButton icon={PlusGlyph} tone="primary" label="New task" text="New task" onClick={() => setShowAddTask(true)} />
                     </>
                 )}
             />

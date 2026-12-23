@@ -154,7 +154,7 @@ const GardenContent = ({ view }) => {
                     </button>
                 </h2>
                 {open && (
-                    <div className="check-band on-band">
+                    <div className="check-list">
                         {renderRows(rows, showRelativeDue ? 'relative' : ['Today', 'Tomorrow'].includes(label) ? 'time' : 'date')}
                     </div>
                 )}
@@ -169,7 +169,7 @@ const GardenContent = ({ view }) => {
                     Completed <span>{visibleCompleted.length}</span><ChevronDown size={16} aria-hidden="true" />
                 </button>
             </h2>
-            {completedOpen && <div className="check-band on-band">{renderRows(visibleCompleted, 'date', true)}</div>}
+            {completedOpen && <div className="check-list">{renderRows(visibleCompleted, 'date', true)}</div>}
         </section>
     );
 

@@ -1,21 +1,21 @@
 import {
-  BookOpen,
-  CalendarDays,
-  CircleCheckBig,
-  FolderKanban,
-  GraduationCap,
-  Repeat2,
-  SunMedium,
-} from 'lucide-react';
+  HabitsIcon,
+  LearningIcon,
+  PlanIcon,
+  ProjectsIcon,
+  TasksIcon,
+  TodayIcon,
+  UniversityIcon,
+} from './navIcons.jsx';
 
 export const TABS = [
-  { id: 'today', label: 'Today', icon: SunMedium },
-  { id: 'plan', label: 'Plan', icon: CalendarDays },
-  { id: 'tasks', label: 'Tasks', icon: CircleCheckBig },
-  { id: 'uni-board', label: 'Uni', icon: GraduationCap },
-  { id: 'habits', label: 'Habits', icon: Repeat2, tint: '#34c759' },
-  { id: 'learning', label: 'Learning', icon: BookOpen, tint: '#ff9500' },
-  { id: 'projects', label: 'Projects', icon: FolderKanban, tint: '#007aff' },
+  { id: 'today', label: 'Today', icon: TodayIcon },
+  { id: 'plan', label: 'Plan', icon: PlanIcon },
+  { id: 'tasks', label: 'Tasks', icon: TasksIcon },
+  { id: 'uni-board', label: 'Uni', icon: UniversityIcon },
+  { id: 'habits', label: 'Habits', icon: HabitsIcon, tint: '#34c759' },
+  { id: 'learning', label: 'Learning', icon: LearningIcon, tint: '#ff9500' },
+  { id: 'projects', label: 'Projects', icon: ProjectsIcon, tint: '#007aff' },
 ];
 
 export const PRIMARY_TAB_IDS = ['today', 'plan', 'tasks', 'uni-board'];

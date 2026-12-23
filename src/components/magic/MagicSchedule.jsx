@@ -11,7 +11,6 @@ import {
     Redo2,
     Repeat2,
     Trash2,
-    Undo2,
     Upload,
     X
 } from 'lucide-react';
@@ -50,7 +49,7 @@ import { useScheduleTransactions } from '../../hooks/useScheduleTransactions';
 import { toast } from '../../ui/Toast';
 import { formatWeekRange } from '../../utils/weekRange';
 import { spellMinutes } from '../../utils/dayDial';
-import { BarButton, RowMenu, SegmentedControl, Sheet, useMediaQuery, WeekBand, WeekNav } from '../../ui';
+import { BarButton, PlusGlyph, RowMenu, SegmentedControl, Sheet, UndoGlyph, WeekBand, WeekNav, useMediaQuery } from '../../ui';
 import { confirmAction } from '../../utils/confirm';
 import './magic-schedule.css';
 import './calendar.css';
@@ -998,7 +997,9 @@ const MagicSchedule = ({
         <>
             {transactions.canUndo && (
                 <BarButton
-                    icon={Undo2}
+                    icon={UndoGlyph}
+                    className="is-arriving"
+                    text="Undo"
                     label={transactions.undoLabel || 'Undo'}
                     disabled={transactions.isRunning}
                     onClick={async () => {
@@ -1030,9 +1031,10 @@ const MagicSchedule = ({
             />
             <div className="magic-add-menu-wrap" ref={addMenuRef}>
                 <BarButton
-                    icon={Plus}
+                    icon={PlusGlyph}
                     tone="primary"
                     label="Add to schedule"
+                    text="Add"
                     aria-haspopup="menu"
                     aria-expanded={showAddMenu}
                     onClick={() => setShowAddMenu((value) => !value)}

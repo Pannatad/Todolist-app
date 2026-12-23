@@ -21,6 +21,7 @@ export const Sheet = ({ open, onClose, title, description, children, className =
   const dialogRef = useRef(null);
   const surfaceRef = useRef(null);
   const dragRef = useRef(null);
+  const pressedOutside = useRef(false);
   const onCloseRef = useRef(onClose);
   const titleId = useId();
   const descriptionId = useId();
@@ -122,8 +123,10 @@ export const Sheet = ({ open, onClose, title, description, children, className =
         // Escape or a programmatic close while the parent still thinks it is open.
         if (open) requestClose();
       }}
+      onPointerDown={(event) => { pressedOutside.current = event.target === dialogRef.current; }}
       onClick={(event) => {
-        if (event.target === dialogRef.current) requestClose();
+        // A drag that starts inside and ends on the backdrop is not a tap on it.
+        if (event.target === dialogRef.current && pressedOutside.current) requestClose();
       }}
     >
       <div

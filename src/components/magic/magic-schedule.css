@@ -866,7 +866,7 @@
 }
 
 /* ── Craft a day ────────────────────────────────────────────────────────
-   Grouped-background sheet: a date header with a week strip, a calendar-style
+   Grouped-background sheet: the day picker, a calendar-style
    day timeline, and collapsible block cards. Phones switch between blocks and
    timeline with a segmented control; wider screens show both side by side. */
 .magic-day-craft-sheet .ui-sheet__surface {
@@ -878,140 +878,12 @@
   gap: var(--space-md);
 }
 
-/* Date header */
+/* Day to plan */
 .craft-date {
-  display: grid;
-  gap: 0.375rem;
   border: 1px solid var(--color-rule);
   border-radius: 0.875rem;
   background: var(--color-card);
-  padding: 0.625rem 0.75rem 0.375rem;
-}
-
-.craft-date__top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-sm);
-}
-
-.craft-date__title {
-  display: grid;
-  min-width: 0;
-  gap: 0.125rem;
-}
-
-.craft-date__title strong {
-  color: var(--color-ink);
-  font-size: var(--text-base);
-  font-weight: 700;
-  letter-spacing: -0.015em;
-  line-height: 1.2;
-}
-
-.craft-date__title span {
-  color: var(--color-muted);
-  font-size: var(--text-xs);
-}
-
-.craft-date__nav {
-  position: relative;
-  display: flex;
-  flex: 0 0 auto;
-  border: 1px solid var(--color-rule);
-  border-radius: 0.625rem;
-}
-
-.craft-date__nav button {
-  display: grid;
-  width: 2rem;
-  height: 2rem;
-  place-items: center;
-  border: 0;
-  border-radius: 0.5rem;
-  background: transparent;
-  color: var(--color-ink);
-  transition: transform 160ms var(--ease-out);
-}
-
-.craft-date__nav button:active {
-  transform: scale(0.9);
-}
-
-.craft-date__picker {
-  position: absolute;
-  right: 2.25rem;
-  bottom: 0;
-  width: 1px;
-  height: 1px;
-  border: 0;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.craft-week {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 0.125rem;
-}
-
-.craft-week__day {
-  display: grid;
-  justify-items: center;
-  gap: 0.125rem;
-  border: 0;
-  border-radius: 0.875rem;
-  background: transparent;
-  color: var(--color-ink);
-  padding: 0.25rem 0 0.125rem;
-  transition: transform 160ms var(--ease-out);
-}
-
-.craft-week__day:active {
-  transform: scale(0.94);
-}
-
-.craft-week__day span {
-  color: var(--color-muted);
-  font-size: 0.6875rem;
-  font-weight: 600;
-  text-transform: uppercase;
-}
-
-.craft-week__day strong {
-  display: grid;
-  width: 1.75rem;
-  height: 1.75rem;
-  place-items: center;
-  border-radius: var(--radius-pill);
-  font-size: var(--text-base);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  transition: background-color 200ms var(--ease-out), color 200ms var(--ease-out);
-}
-
-.craft-week__day i {
-  width: 0.3125rem;
-  height: 0.3125rem;
-  border-radius: var(--radius-pill);
-  background: transparent;
-}
-
-.craft-week__day i.is-busy {
-  background: var(--color-fill-strong);
-}
-
-.craft-week__day.is-today strong {
-  color: var(--color-accent);
-}
-
-.craft-week__day.is-selected strong {
-  background: var(--color-accent);
-  color: var(--color-accent-ink);
-}
-
-.craft-week__day.is-selected span {
-  color: var(--color-accent);
+  padding: 0.125rem 0.75rem 0.75rem;
 }
 
 /* Panes */
@@ -1125,10 +997,14 @@
   border-radius: 0.5rem;
   margin-top: 1px;
   padding: 0.3125rem 0.5rem;
-  font-size: var(--text-xs);
-  line-height: 1.2;
   text-align: start;
   transition: box-shadow 200ms var(--ease-out), transform 160ms var(--ease-out);
+}
+
+/* Named with its parent, or the page's own button font wins and clips it. */
+.craft-timeline .craft-timeline__event {
+  font-size: var(--text-xs);
+  line-height: 1.2;
 }
 
 .craft-timeline__event strong {
@@ -1543,34 +1419,9 @@
   font-weight: 550;
 }
 
-.craft-block__timing {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.75rem;
-}
-
-.craft-block__timing .form-field,
 .craft-block__fields .form-field--priority {
   flex-direction: column;
   align-items: stretch;
-}
-
-.craft-block__timing input[type="time"],
-.craft-block__timing .craft-stepper {
-  width: 100%;
-  height: 2.375rem;
-  flex: none;
-  border-radius: 0.5625rem;
-  background: var(--color-fill);
-}
-
-.craft-block__timing input[type="time"] {
-  padding: 0 0.5rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.craft-block__timing input[type="time"]:focus-visible {
-  outline: 2px solid var(--color-accent);
 }
 
 .craft-block__fields .form-priority {
@@ -1609,67 +1460,29 @@
   margin-top: calc(-1 * var(--space-2xs));
 }
 
-.craft-stepper {
-  display: inline-flex;
-  align-items: center;
-  margin-left: auto;
-  border-radius: 0.5625rem;
-  background: var(--color-fill);
-}
-
-.craft-stepper button {
-  display: grid;
-  width: min(30%, 2.5rem);
-  height: 100%;
-  place-items: center;
-  border: 0;
-  background: transparent;
-  color: var(--color-ink);
-}
-
-.craft-stepper button:disabled {
-  color: var(--color-muted);
-  opacity: 0.45;
-}
-
-.craft-stepper button:active:not(:disabled) {
-  background: var(--color-pressed);
-}
-
-.craft-block__timing .craft-stepper input {
-  padding: 0;
-  width: 0;
-  flex: 1;
-  min-width: 0;
-  border-inline: var(--rule-hair) solid var(--color-rule-2);
-  color: var(--color-ink);
-  font-size: var(--text-sm);
-  font-variant-numeric: tabular-nums;
-  font-weight: 500;
-  line-height: 1.25rem;
-  text-align: center;
-}
-
-.craft-stepper input:focus {
-  outline: 2px solid var(--color-accent);
-  border-radius: 0.25rem;
-}
-
-.craft-child {
+/* An activity: its name, and its time as a button that opens the rest. */
+.craft-child .form-field {
   gap: var(--space-xs);
 }
 
-.form-field .craft-child__time {
-  max-width: 6.5rem;
-  flex: 0 0 auto;
-  color: var(--color-muted);
+.craft-child .craft-child__when {
+  display: inline-flex;
+  min-height: 2.75rem;
+  flex: none;
+  align-items: center;
+  gap: 0.5rem;
+  border: 0;
+  background: transparent;
+  color: var(--color-ink);
+  padding: 0;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
 
-.form-field .craft-child__minutes {
-  max-width: 2.5rem;
-  flex: 0 0 auto;
+.craft-child__when span + span {
   color: var(--color-muted);
-  text-align: right;
+  font-weight: 400;
 }
 
 .craft-empty {
@@ -1793,11 +1606,6 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .craft-week__day:not(.is-selected):hover strong,
-  .craft-date__nav button:hover {
-    background: var(--color-fill-strong);
-  }
-
   .craft-chip:not(.is-selected):hover {
     background: var(--color-paper-2);
   }

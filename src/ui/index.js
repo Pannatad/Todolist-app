@@ -1,6 +1,8 @@
 export { Card } from './Card';
+export { CheckRing } from './CheckRing';
 export { Chip } from './Chip';
 export { DateLeaf } from './DateLeaf';
+export { MoreGlyph, PlusGlyph, UndoGlyph } from './glyphs';
 export { HourDial } from './HourDial';
 export { ListRow } from './ListRow';
 export { MenuButton } from './MenuButton';

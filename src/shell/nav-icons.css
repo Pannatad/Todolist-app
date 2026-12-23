@@ -1,0 +1,17 @@
+.nav-icon { flex: none; overflow: visible; fill: currentColor; stroke: none; }
+.nav-icon .is-line { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.nav-icon .is-bold { stroke-width: 2.5; }
+.nav-icon .is-fine { stroke-width: 1.5; }
+.nav-icon .is-corner { stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
+.nav-icon__soft { opacity: 0.34; }
+.nav-icon__sun { transition: fill 280ms var(--ease-out), opacity 280ms var(--ease-out); }
+.nav-icon__sun.rests-soft { opacity: 0.34; }
+
+/* The sun is up on the page you are on. */
+.is-active > .nav-icon .nav-icon__sun { fill: var(--nav-sun, #f0b429); opacity: 1; transform-box: fill-box; transform-origin: center; animation: nav-sun-up 420ms var(--ease-ios) both; }
+
+@keyframes nav-sun-up { from { scale: 0.55; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .is-active > .nav-icon .nav-icon__sun { animation: none; }
+}

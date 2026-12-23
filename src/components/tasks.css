@@ -1,4 +1,4 @@
-/* Tasks · every check rests on one band, and its ring closes as steps get done.
+/* Tasks · every task starts with a ring to tick, and its rim fills as steps get done.
  * The week view hangs the same rows from calendar leaves. */
 
 /* ── Quick add ──────────────────────────────────────────────────────── */
@@ -18,6 +18,8 @@
 .task-quick-add__mark { display: grid; width: 1.625rem; height: 1.625rem; flex: none; place-items: center; border-radius: 50%; color: var(--color-ink); cursor: text; }
 .task-quick-add__title { min-width: 0; flex: 1; }
 .task-quick-add__title input { width: 100%; min-height: 3.5rem; border: 0; background: transparent; color: var(--color-ink); padding: 0; font-size: var(--text-base); outline: none; }
+/* The ring around the band already shows where you are typing. */
+#root .task-quick-add__title input:focus { box-shadow: none !important; }
 .task-quick-add__title input::placeholder { color: var(--color-muted); }
 .task-quick-add__submit { min-height: 2.5rem; flex: none; border: 0; border-radius: 0.75rem; background: var(--color-ink); color: var(--color-paper); padding: 0 1rem; font-size: var(--text-sm); font-weight: 500; }
 .task-quick-add__options { display: flex; flex-wrap: wrap; gap: 0.375rem; padding: 0 0.625rem 0.625rem 2.9375rem; animation: task-options-in 260ms var(--ease-out) both; }
@@ -25,8 +27,13 @@
 .task-quick-add__chip[aria-pressed="true"] { background: var(--color-ink); color: var(--color-paper); }
 .task-quick-add__options .pill-field { max-width: 100%; border-radius: 0.75rem; background: var(--color-paper); }
 .task-quick-add__options .pill-field.is-set { color: var(--color-ink); }
-.task-quick-add__options .pill-field input:is([type="date"], [type="time"]) { width: auto; color: inherit; }
-.task-quick-add__draft { margin: 0; color: var(--color-neutral); padding: 0 0.875rem 0.75rem 2.9375rem; font-size: var(--text-sm); }
+.task-quick-add__chip.is-icon { padding: 0 0.625rem; }
+/* The calendar is taller than a bar, so the band stops following the page. */
+.task-quick-add:has(.task-quick-add__picker) { position: relative; top: 0; }
+.task-quick-add__picker { margin: 0 0.5rem 0.5rem; border-radius: 1rem; background: var(--color-paper); padding: 0.25rem 0.875rem 0.875rem; animation: task-options-in 260ms var(--ease-out) both; }
+@media (min-width: 48rem) {
+  .task-quick-add__picker { max-width: 31rem; margin: 0 0 0.625rem 2.9375rem; }
+}
 .task-quick-add [role="alert"] { margin: 0; color: var(--color-error); padding: 0 0.875rem 0.75rem 2.9375rem; font-size: var(--text-sm); }
 
 @keyframes task-options-in {
@@ -59,19 +66,7 @@
 .task-item { position: relative; display: flex; min-width: 0; min-height: 3.75rem; align-items: center; }
 .task-item .task-check { min-height: 3.75rem; }
 
-/* The ring around a check fills with its steps. */
-.task-item.has-steps .task-check > span { position: relative; }
-.task-item.has-steps .task-check > span::before {
-  position: absolute;
-  inset: -0.3125rem;
-  border-radius: 50%;
-  background: conic-gradient(var(--tone) calc(var(--steps) * 1turn), rgb(var(--face-shadow) / 0.1) 0);
-  mask: radial-gradient(closest-side, transparent calc(100% - 2.75px), #000 calc(100% - 2.25px));
-  content: "";
-}
-.dark .task-item.has-steps .task-check > span::before { background: conic-gradient(var(--tone) calc(var(--steps) * 1turn), rgb(255 255 255 / 0.14) 0); }
-
-.task-item__open { display: grid; min-width: 0; min-height: 3.75rem; flex: 1; align-content: center; grid-template-columns: minmax(0, 1fr) auto; column-gap: 1.25rem; border: 0; background: transparent; color: var(--color-ink); padding: 0.5rem 0 0.5rem 0.75rem; text-align: left; }
+.task-item__open { display: grid; min-width: 0; min-height: 3.75rem; flex: 1; align-content: center; grid-template-columns: minmax(0, 1fr) auto; column-gap: 1.25rem; border: 0; background: transparent; color: var(--color-ink); padding: 0.5rem 0 0.5rem 0.375rem; text-align: left; }
 .task-item__title { grid-column: 1; align-self: end; overflow-wrap: anywhere; font-size: var(--text-base); font-weight: 500; letter-spacing: -0.012em; line-height: 1.375rem; }
 .task-item__title:last-child { grid-row: 1 / 3; align-self: center; }
 .task-item__sub { display: contents; }
@@ -100,12 +95,12 @@
 
 /* ── Week ───────────────────────────────────────────────────────────── */
 .task-week { display: grid; gap: var(--space-xl); }
-.task-week .task-item { margin-left: -0.5625rem; }
+.task-week .task-item { margin-left: -0.625rem; }
 .task-week__quiet { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.875rem; margin: 0; color: var(--color-muted); font-size: var(--text-sm); }
 
 /* ── Completed and empty ────────────────────────────────────────────── */
 .task-completed { margin-top: var(--space-xl); }
-.task-completed .check-band { margin-top: 0.5rem; }
+.task-completed .check-list { margin-top: 0.5rem; }
 .task-empty { display: grid; justify-items: start; gap: 0.125rem; color: var(--color-muted); padding-block: var(--space-md); font-size: var(--text-sm); }
 .task-empty strong { color: var(--color-ink); font-size: var(--text-base); font-weight: 600; }
 
@@ -120,7 +115,7 @@
     }
 
 @media (prefers-reduced-motion: reduce) {
-  .task-quick-add__options { animation: none; }
+  .task-quick-add__options, .task-quick-add__picker { animation: none; }
   .task-section__title button svg { transition: none; }
 }
 
@@ -162,7 +157,7 @@
 }
 
 .task-detail-grid > label,
-.task-detail-grid > div {
+.task-detail-grid > div:not(.date-row) {
   position: relative;
   display: flex;
   min-height: 3rem;
@@ -172,7 +167,7 @@
   padding: 0;
 }
 
-.task-detail-grid > :is(label, div) + :is(label, div)::before {
+.task-detail-grid > :is(label, div) + :is(label, div):not(.date-row)::before {
   position: absolute;
   inset: 0 0 auto;
   height: var(--rule-hair);
@@ -180,14 +175,20 @@
   content: "";
 }
 
-.task-detail-grid span {
+/* Rows here run edge to edge, the due date and its calendar too. */
+.task-detail-grid .date-row > .date-row__toggle,
+.task-detail-grid .date-row__fold > div {
+  padding-inline: 0;
+}
+
+.task-detail-grid > :is(label, div) > span {
   margin: 0;
   color: var(--color-ink);
   font-size: var(--text-base);
   font-weight: 400;
 }
 
-.task-detail-grid input,
+.task-detail-grid > label > input,
 .task-detail-grid output {
   width: auto;
   min-width: 0;
@@ -202,7 +203,9 @@
   text-align: right;
 }
 
-.task-detail-grid input:focus {
+.task-detail-grid > label > input::-webkit-calendar-picker-indicator { display: none !important; }
+
+.task-detail-grid > label > input:focus {
   color: var(--color-accent);
   outline: none;
 }

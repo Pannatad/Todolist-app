@@ -309,7 +309,8 @@ const Garden = ({ tasks, onAddTask, onCompleteTask, onDeleteTask, onUpdateTask, 
         setIsTaskSaving(true);
         try {
             await onUpdateTask(selectedTask.id, { title, deadline, subject });
-            setTaskDraft((prev) => ({ ...prev, title }));
+            // Put back a title that was emptied. Another task may be open by now.
+            setTaskDraft((prev) => (prev.title.trim() ? prev : { ...prev, title }));
             setIsTaskDraftDirty(false);
         } catch (error) {
             console.error('Failed to save task details:', error);

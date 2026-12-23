@@ -86,14 +86,14 @@
 .learning-detail__tools { justify-content: space-between; gap: 0.75rem; margin-bottom: var(--space-lg); }
 .learning-detail .learning-detail__tools .band-segments { width: min(100%, 24rem); }
 
-/* Topics are stops along a check band (ui/sundial.css), filled in as they are learned. */
-.learning-topic { position: relative; display: grid; min-height: 3.5rem; grid-template-columns: 2.75rem minmax(0, 1fr) 2.75rem; align-items: center; column-gap: 0.75rem; }
+/* Topics are rings in a check list (ui/sundial.css), filled in as they are learned. */
+.learning-topic { position: relative; display: grid; min-height: 3.5rem; grid-template-columns: 2.75rem minmax(0, 1fr) 2.75rem; align-items: center; column-gap: 0.375rem; }
 .learning-topic-item { position: relative; border-radius: 1.0625rem; }
 /* Framer sets z-index: 1 on the row while it is being dragged. */
 .learning-topic-item[style*="z-index: 1"] .learning-topic { border-radius: 1.0625rem; background: var(--color-card-raised); box-shadow: var(--shadow-floating); }
 
-.learning-topic[data-status="in_progress"] .task-check > span { background: radial-gradient(circle, var(--tone) 0 0.375rem, var(--face-lit) 0.4375rem); }
-.learning-topic.is-locked .task-check > span { background: transparent; box-shadow: none; color: var(--color-muted); }
+.learning-topic[data-status="in_progress"] .task-check > span { border-color: var(--tone); background: radial-gradient(circle, var(--tone) 0 0.3125rem, transparent 0.375rem); }
+.learning-topic.is-locked .task-check > span { border-color: transparent; color: var(--color-muted); }
 
 .learning-topic__body { display: grid; min-width: 0; min-height: 2.75rem; align-content: center; gap: 0.0625rem; border: 0; background: transparent; color: inherit; padding: 0.375rem 0; text-align: start; }
 .learning-topic__body:active { opacity: 0.6; }

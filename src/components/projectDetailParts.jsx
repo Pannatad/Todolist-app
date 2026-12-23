@@ -1,6 +1,6 @@
 import React from 'react';
-import { ArrowLeft, ArrowRight, Check, Edit3, Plus, Trash2 } from 'lucide-react';
-import { RowMenu, Sheet } from '../ui';
+import { ArrowLeft, ArrowRight, Edit3, Plus, Trash2 } from 'lucide-react';
+import { CheckRing, RowMenu, Sheet } from '../ui';
 import { isTaskDone } from './projectDetailUtils';
 
 const SegmentButton = ({ active, onClick, children }) => (
@@ -62,7 +62,7 @@ const WorkTree = ({
             />
         </header>
 
-        <div className="check-band on-band" data-tone={tone}>
+        <div className="check-list" data-tone={tone}>
             {tasks.map((task) => (
                 <WorkTreeTask
                     key={task.id}
@@ -76,7 +76,7 @@ const WorkTree = ({
                     onMoveTask={onMoveTask}
                 />
             ))}
-            <button type="button" className="check-band__add" onClick={() => onAddTask(column.id)}>
+            <button type="button" className="check-list__add" onClick={() => onAddTask(column.id)}>
                 <span aria-hidden="true"><Plus size={16} strokeWidth={2.4} /></span>
                 Add task
             </button>
@@ -108,7 +108,7 @@ const WorkTreeTask = ({
                 aria-pressed={done}
                 aria-label={done ? `Mark ${task.title} open` : `Mark ${task.title} done`}
             >
-                <span>{done && <Check size={12} strokeWidth={3.2} />}</span>
+                <CheckRing />
             </button>
             <button type="button" onClick={() => onEditTask(task)} className="project-task__body">
                 <span className="project-task__title">{task.title}</span>

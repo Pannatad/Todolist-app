@@ -64,8 +64,7 @@
   font-weight: 500;
 }
 
-.app-shell .large-title__actions .bar-button,
-.app-shell .nav-bar :is(.bar-button, .nav-avatar) {
+.app-shell .nav-bar .nav-avatar {
   border: var(--rule-hair) solid var(--color-rule-2);
   box-shadow: none;
 }

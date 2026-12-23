@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, ChevronDown } from 'lucide-react';
-import { DateLeaf, WeekNav } from '../ui';
+import { ChevronDown } from 'lucide-react';
+import { CheckRing, DateLeaf, WeekNav } from '../ui';
 import { useLearning } from '../context/LearningContext';
 import { getScheduleItemsForDate, toLocalDateKey } from '../utils/scheduleOccurrences';
 import { isTaskActive } from '../utils/taskState';
@@ -30,8 +30,8 @@ const PlanEntry = ({ item, now, done, onOpen, onComplete }) => {
         <div className={`plan-entry${done ? ' is-done' : over ? (isTask ? ' is-late' : ' is-past') : ''}`} {...getItemTone(item)}>
             <span className="plan-entry__time">{time && !Number.isNaN(time.getTime()) ? shortTime(time) : ''}</span>
             {isTask ? (
-                <button type="button" className="task-check raised-check" aria-pressed={done} onClick={() => onComplete(item)} aria-label={`Complete ${item.title}`}>
-                    <span>{done && <Check size={14} strokeWidth={3} aria-hidden="true" />}</span>
+                <button type="button" className="task-check" aria-pressed={done} onClick={() => onComplete(item)} aria-label={`Complete ${item.title}`}>
+                    <CheckRing />
                 </button>
             ) : <span className="plan-entry__mark" aria-hidden="true"><i className="tone-dot" /></span>}
             {onOpen
