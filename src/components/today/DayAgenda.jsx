@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react';
 import { Plus } from 'lucide-react';
 import { CheckRing } from '../../ui';
 import { isTaskCompleted } from '../../utils/taskState';
@@ -16,13 +16,24 @@ const DayAgenda = ({ entries, now, current, next, tasks, eventLinks, ranks, peek
   const scroller = useRef(null);
   const held = useRef(false);
   const hold = () => { held.current = true; };
-  // Leaving the page lets go of it again.
-  useEffect(() => () => { held.current = false; }, []);
-
-  useLayoutEffect(() => {
+  const settle = useEffectEvent(() => {
     if (held.current) return;
     const view = (scroller.current.clientHeight / HOUR_HEIGHT) * 60;
     scroller.current.scrollTop = (openingMinute({ now, current, next, view }) / 60) * HOUR_HEIGHT;
+  });
+
+  // Opens in place, and finds it again as soon as the window changes size.
+  // Leaving the page lets go of a scroll.
+  useLayoutEffect(() => {
+    settle();
+    const observer = new ResizeObserver(() => settle());
+    observer.observe(scroller.current);
+    return () => { observer.disconnect(); held.current = false; };
+  }, []);
+
+  // Keeps up with the clock, but never moves an hour you are about to click.
+  useLayoutEffect(() => {
+    if (!scroller.current.matches(':hover')) settle();
   }, [now, current, next]);
 
   // Pointing at an entry on the dial or in the priorities brings it into view.
