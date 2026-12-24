@@ -12,3 +12,12 @@ export const recurrenceType = (item) => item.recurrenceType || item.recurrence_t
 const clock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
 export const timeLabel = (date) => clock.format(new Date(date));
 export const rangeLabel = (item) => clock.formatRange(itemStart(item), itemEnd(item)).replace(/\s*–\s*/, '–');
+
+// A day column is 24 of these tall.
+export const HOUR_HEIGHT = 64;
+
+// The quarter hour under a pointer in a day column.
+export const minuteInColumn = (column, clientY) => {
+    const minute = ((clientY - column.getBoundingClientRect().top) / HOUR_HEIGHT) * 60;
+    return Math.max(0, Math.min(24 * 60 - 15, Math.round(minute / 15) * 15));
+};

@@ -5,7 +5,6 @@
 export const DAY_MINUTES = 24 * 60;
 const MINUTE_MS = 60000;
 const MIN_BLOCK = 15;
-const MIN_GAP = 45;
 
 // Wall-clock minutes, so the dial stays put on days when the clocks change.
 export const minuteOfDay = (date) => date.getHours() * 60 + date.getMinutes();
@@ -73,35 +72,15 @@ export const buildDialSegments = (entries) => {
     return segments.map((segment) => ({ ...segment, lanes: segment.lanes.length }));
 };
 
-// The day as rows for the ribbon beside the dial: every entry in order with the
-// time between them. `open` marks a stretch still ahead that is long enough to
-// use, and `elapsed` says how far now has moved through the row it falls in.
-export const buildAgenda = (entries, now) => {
-    const rows = [];
-    const place = (from, to) => ({
-        state: to <= now ? 'past' : from <= now ? 'now' : 'next',
-        elapsed: Math.min(1, Math.max(0, (now - from) / (to - from))),
-    });
-    const segments = buildDialSegments(entries);
-    let cursor = now;
-    segments.forEach(({ key, entry, lane, lanes }, index) => {
-        if (entry.start > cursor) {
-            const start = cursor > now ? cursor : now;
-            const minutes = Math.max(0, Math.floor((entry.start - start) / MINUTE_MS));
-            rows.push({ type: 'gap', key: `gap-${key}`, start, minutes, open: minutes >= MIN_GAP, ...place(cursor, entry.start) });
-        }
-        if (!index || entry.end > cursor) cursor = entry.end;
-        rows.push({ type: 'event', key, entry, lane, lanes, ...place(entry.start, entry.end) });
-    });
-    return rows;
-};
-
-// How tall a row stands, in rem. Longer means taller, but gently: a four hour
-// block should read as long without pushing the evening off the screen.
-export const agendaSpan = ({ type, state, open, entry, minutes }) => {
-    if (type === 'gap') return open ? Math.min(3.5, 1.25 + minutes / 120) : 0.5;
-    if (state === 'past') return 2.25;
-    return Math.max(state === 'now' ? 4.25 : 2.625, Math.min(9, 1.5 + (entryMinutes(entry) / 60) * 1.4));
+// Which minute of the day to put at the top of the schedule beside the dial,
+// when `view` minutes of it fit. Now sits near the top, but what comes next never
+// starts below the middle, so an early look skips the empty night. Once the day
+// is over, now closes the view.
+export const openingMinute = ({ now, current, next, view }) => {
+    const line = minuteOfDay(now);
+    if (current) return Math.max(0, minuteOfDay(current.start) - 20, line - view / 2);
+    if (!next) return Math.max(0, line - view * 0.6);
+    return Math.max(0, line - 45, minuteOfDay(next.start) - view * 0.45);
 };
 
 // The entry that gives a priority its hour, by linked task or matching title.

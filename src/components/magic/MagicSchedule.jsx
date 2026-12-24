@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom';
 import {
     Bot,
     CalendarDays,
-    Flag,
     Clock3,
     LayoutTemplate,
     Mic,
@@ -30,7 +29,6 @@ import {
     buildTemplateSchedulePayloads,
     createScheduleId,
     detectScheduleConflicts,
-    getScheduleOverlapLayout,
     occurrencesToMagicTemplateBlocks,
     removeConflictingProposals,
     SCHEDULE_ITEM_KINDS,
@@ -43,7 +41,7 @@ import {
     resolveTemplate
 } from '../../services/agentScheduleActions';
 import { getScheduleItemsForDate, toLocalDateKey } from '../../utils/scheduleOccurrences';
-import { normalizeSchedulePriority, schedulePriorityClass, schedulePriorityLabel } from '../../utils/schedulePriority';
+import { normalizeSchedulePriority, schedulePriorityLabel } from '../../utils/schedulePriority';
 import { hasExceededDragThreshold } from '../../utils/pointerGestures';
 import { useScheduleTransactions } from '../../hooks/useScheduleTransactions';
 import { toast } from '../../ui/Toast';
@@ -53,17 +51,16 @@ import { BarButton, PlusGlyph, RowMenu, SegmentedControl, Sheet, UndoGlyph, Week
 import { confirmAction } from '../../utils/confirm';
 import './magic-schedule.css';
 import './calendar.css';
-import { DEFAULT_ENERGY_COLOR, energyLoad, scheduleEnergyColor, scheduleEnergyLabel, scheduleEnergyOf } from '../../utils/scheduleEnergy';
+import { DEFAULT_ENERGY_COLOR, energyLoad, scheduleEnergyLabel, scheduleEnergyOf } from '../../utils/scheduleEnergy';
 import { AssistantPanel, BlockDetails } from './MagicInspector';
-import { itemDuration, itemEnd, itemKind, itemStart, parentId, rangeLabel, recurrenceType, timeLabel } from './scheduleItem';
+import { DayColumn, HourAxis } from './DayColumn';
+import { HOUR_HEIGHT, itemKind, itemStart, minuteInColumn, parentId, recurrenceType, timeLabel } from './scheduleItem';
 
 // Keep the planning surface aligned with the full calendar day. The viewport
 // remains compact; the timeline itself is intentionally scrollable.
 const START_HOUR = 0;
 const END_HOUR = 24;
-const HOUR_HEIGHT = 64;
 const DAY_MINUTES = (END_HOUR - START_HOUR) * 60;
-const timelineTimeLabel = (minutes) => new Date(2000, 0, 1, Math.floor(minutes / 60) % 24).toLocaleTimeString([], { hour: 'numeric' });
 const DAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const mondayFor = (input) => {
     const date = new Date(input);
@@ -784,9 +781,7 @@ const MagicSchedule = ({
             )) return;
             const dateColumn = document.elementFromPoint(event.clientX, event.clientY)?.closest?.('[data-magic-date]');
             if (!dateColumn) return;
-            const rect = dateColumn.getBoundingClientRect();
-            const rawMinutes = START_HOUR * 60 + ((event.clientY - rect.top) / HOUR_HEIGHT) * 60;
-            const snapped = Math.max(START_HOUR * 60, Math.min(END_HOUR * 60 - 15, Math.round(rawMinutes / 15) * 15));
+            const snapped = minuteInColumn(dateColumn, event.clientY);
             const date = new Date(`${dateColumn.dataset.magicDate}T12:00:00`);
             setDrag((current) => current ? { ...current, currentMinutes: snapped, currentDate: date, moved: true } : current);
         };
@@ -804,87 +799,31 @@ const MagicSchedule = ({
             const duration = Math.max(15, Math.abs(current.currentMinutes - current.startMinutes));
             openQuickAdd(current.currentDate, start, duration);
         };
+        // The browser cancels the press when it turns into a scroll.
+        const handlePointerCancel = () => setDrag(null);
         window.addEventListener('pointermove', handlePointerMove);
         window.addEventListener('pointerup', handlePointerUp, { once: true });
+        window.addEventListener('pointercancel', handlePointerCancel);
         return () => {
             window.removeEventListener('pointermove', handlePointerMove);
             window.removeEventListener('pointerup', handlePointerUp);
+            window.removeEventListener('pointercancel', handlePointerCancel);
         };
     }, [drag]);
 
-    const renderBlock = (item, date, overlapLayout) => {
-        const start = itemStart(item);
-        const minutes = start.getHours() * 60 + start.getMinutes();
-        let top = ((minutes - START_HOUR * 60) / 60) * HOUR_HEIGHT;
-        let height = Math.max(16, (itemDuration(item) / 60) * HOUR_HEIGHT);
-        const shell = itemKind(item) === SCHEDULE_ITEM_KINDS.FLEXIBLE_SHELL;
-        const nested = Boolean(parentId(item));
-        const lane = overlapLayout[String(item.id)] || { laneIndex: 0, laneCount: 1 };
-        if (nested) {
-            const parent = itemsForDate(date).find((candidate) => String(candidate.id) === String(parentId(item)));
-            if (parent) {
-                const parentStart = itemStart(parent);
-                const parentMinutes = parentStart.getHours() * 60 + parentStart.getMinutes();
-                if (parentMinutes === minutes) {
-                    top += 26;
-                    height = Math.max(24, height - 26);
-                }
-            }
-        }
-        if (minutes + itemDuration(item) < START_HOUR * 60 || minutes > END_HOUR * 60) return null;
-        const priority = normalizeSchedulePriority(item.priority);
+    const blockProps = (item, date) => {
         // One day of a repeating block is selected, not all of them.
         const isSelected = selectedItem?.id === item.id && (!selectedItem._dateKey || selectedItem._dateKey === item._dateKey);
-        const hasTime = height >= 48 && !shell;
-        const flag = priority === 3 && <Flag className="magic-event__priority" size={11} fill="currentColor" aria-hidden="true" />;
-        const classes = [
-            'magic-event',
-            schedulePriorityClass(priority),
-            height < 48 && 'is-short',
-            shell && 'is-shell',
-            nested && 'is-nested',
-            lane.laneCount > 1 && 'is-narrow',
-            itemEnd(item) <= now && 'is-past',
-            isSelected && 'is-selected',
-        ].filter(Boolean).join(' ');
-        return (
-            <button
-                key={`${item._type}-${item.id}-${item._dateKey}`}
-                type="button"
-                title={`${item.title}, ${rangeLabel(item)}, ${schedulePriorityLabel(priority)}`}
-                className={classes}
-                style={{
-                    // A 1px inset on each end leaves a hairline gap between back-to-back blocks.
-                    top: top + 1,
-                    height: height - 2,
-                    '--event-lane-left': `${(lane.laneIndex / lane.laneCount) * 100}%`,
-                    '--event-lane-width': `${100 / lane.laneCount}%`,
-                    // As many title lines as fit above the time.
-                    '--lines': shell ? 1 : Math.max(1, Math.floor((height - 28) / 17)),
-                    '--energy': scheduleEnergyColor(item.color)
-                }}
-                onClick={(event) => {
-                    event.stopPropagation();
-                    setSelectedDate(date);
-                    setSelectedItem(item);
-                    setAssistantOpen(false);
-                    setMobileInspectorOpen(true);
-                }}
-                aria-label={`${shell ? 'Flexible shell' : nested ? 'Nested event' : 'Event'} ${item.title}, ${rangeLabel(item)}${priority === 2 ? '' : `, ${schedulePriorityLabel(priority)}`}`}
-            >
-                <span className="magic-event__header">
-                    <span className="magic-event__title">{item.title}</span>
-                    {!hasTime && flag}
-                </span>
-                {hasTime && (
-                    <span className="magic-event__time">
-                        <span className="magic-event__range">{rangeLabel(item)}</span>
-                        <span className="magic-event__start">{timeLabel(start)}</span>
-                        {flag}
-                    </span>
-                )}
-            </button>
-        );
+        return {
+            className: isSelected ? 'is-selected' : '',
+            onClick: (event) => {
+                event.stopPropagation();
+                setSelectedDate(date);
+                setSelectedItem(item);
+                setAssistantOpen(false);
+                setMobileInspectorOpen(true);
+            },
+        };
     };
 
     const linkedTemplate = selectedItem?.sourceTemplateId
@@ -1162,39 +1101,24 @@ const MagicSchedule = ({
                     {weekSlot === undefined ? weekNav : weekSlot && createPortal(weekNav, weekSlot)}
                     {mobile && weekBand}
                     <div className="magic-canvas-scroll" ref={canvasScrollRef}>
-                        <div className="magic-canvas" ref={canvasRef} style={{ '--day-count': visibleDates.length, '--hour-height': `${HOUR_HEIGHT}px` }}>
+                        <div className="magic-canvas" ref={canvasRef} style={{ '--day-count': visibleDates.length }}>
                             {!mobile && <div className="magic-canvas__head">{weekBand}</div>}
-                            <div className="magic-time-axis">
-                                {Array.from({ length: END_HOUR - START_HOUR + 1 }, (_, index) => (
-                                    <span
-                                        key={index}
-                                        className={showNowInAxis && Math.abs((START_HOUR + index) * 60 - currentTimeMinutes) < 16 ? 'is-covered' : undefined}
-                                        style={{ top: index * HOUR_HEIGHT }}
-                                    >
-                                        {timelineTimeLabel((START_HOUR + index) * 60)}
-                                    </span>
-                                ))}
-                                {showNowInAxis && (
-                                    <span className="magic-time-axis__now" style={{ top: currentTimeTop }} aria-hidden="true">
-                                        {timeLabel(now)}
-                                    </span>
-                                )}
-                            </div>
+                            <HourAxis now={showNowInAxis ? now : null} />
                             {visibleDates.map((date, dayIndex) => {
                                 const dateKey = toLocalDateKey(date);
-                                const dayItems = itemsForDate(date);
-                                const overlapLayout = getScheduleOverlapLayout(dayItems);
                                 return (
-                                    <div
+                                    <DayColumn
                                         key={dateKey}
-                                        className="magic-day-column"
+                                        items={itemsForDate(date)}
+                                        now={now}
+                                        // A solid line on today, a faint guide across the rest of the week.
+                                        nowLine={showNowInAxis ? (dateKey === todayKey ? 'solid' : 'ghost') : null}
+                                        eventProps={(item) => blockProps(item, date)}
                                         style={{ '--day-index': dayIndex }}
                                         data-magic-date={dateKey}
                                         onPointerDown={(event) => {
                                             if (event.target !== event.currentTarget) return;
-                                            const rect = event.currentTarget.getBoundingClientRect();
-                                            const raw = START_HOUR * 60 + ((event.clientY - rect.top) / HOUR_HEIGHT) * 60;
-                                            const minutes = Math.max(START_HOUR * 60, Math.min(END_HOUR * 60 - 15, Math.round(raw / 15) * 15));
+                                            const minutes = minuteInColumn(event.currentTarget, event.clientY);
                                             setSelectedDate(date);
                                             setDrag({
                                                 mode: 'create',
@@ -1206,20 +1130,7 @@ const MagicSchedule = ({
                                                 moved: false
                                             });
                                         }}
-                                    >
-                                        {Array.from({ length: END_HOUR - START_HOUR }, (_, index) => (
-                                            <span key={index} className="magic-hour-line" style={{ top: index * HOUR_HEIGHT }} />
-                                        ))}
-                                        {/* Now: a solid line on today, a faint guide across the rest of the week. */}
-                                        {showNowInAxis && (
-                                            <div
-                                                className={`magic-current-time${dateKey === todayKey ? '' : ' is-ghost'}`}
-                                                style={{ top: currentTimeTop }}
-                                                aria-hidden="true"
-                                            />
-                                        )}
-                                        {dayItems.map((item) => renderBlock(item, date, overlapLayout))}
-                                    </div>
+                                    />
                                 );
                             })}
                         </div>

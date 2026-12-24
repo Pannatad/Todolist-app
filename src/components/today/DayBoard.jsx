@@ -17,7 +17,7 @@ const DayBoard = ({ entries, now, current, next, plan, tasks, links, changeFocus
     const task = tasks.find(item => item.id === slot.taskId);
     return task ? { ...slot, title: task.title, done: isTaskCompleted(task), task } : slot;
   });
-  // Which schedule entries carry a priority, so the ribbon can number them.
+  // Which schedule entries carry a priority, so the schedule can number them.
   const ranks = new Map(slots.filter(slot => slot.title.trim()).map((slot, rank) => {
     const entry = entryFor(slot, entries, links.events, now);
     return [entry && entryKey(entry), rank + 1];
@@ -31,7 +31,7 @@ const DayBoard = ({ entries, now, current, next, plan, tasks, links, changeFocus
             onOpen={onOpenEvent} onCreate={onCreateEvent} />
           <DayFocusLine focus={plan.focus} onChange={changeFocus} onEdit={() => setEditing(true)} />
         </section>
-        <DayAgenda entries={entries} now={now} tasks={tasks} eventLinks={links.events} ranks={ranks} peek={peek} onPeek={setPeek}
+        <DayAgenda entries={entries} now={now} current={current} next={next} tasks={tasks} eventLinks={links.events} ranks={ranks} peek={peek} onPeek={setPeek}
           onOpen={onOpenEvent} onCreate={onCreateEvent} onToggle={onToggle} />
         <DayTasks {...side} plan={plan} slots={slots} peek={peek} onPeek={setPeek} tasks={tasks} links={links} entries={entries} now={now} changeFocus={changeFocus}
           onToggle={onToggle} editing={editing} onEditing={setEditing} />

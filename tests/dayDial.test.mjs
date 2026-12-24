@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-    agendaSpan, angleOfMinute, buildAgenda, buildDialSegments, dueDistance, entryFor, minuteAtPoint, pointAt, sectorPath,
+    angleOfMinute, buildDialSegments, dueDistance, entryFor, minuteAtPoint, openingMinute, pointAt, sectorPath,
     shortTime, spellMinutes,
 } from '../src/utils/dayDial.js';
 
@@ -44,37 +44,20 @@ test('very short segments still produce a finite path', () => {
     assert.doesNotMatch(path, /NaN|Infinity/);
 });
 
-const outline = (rows) => rows.map((row) => row.type === 'gap'
-    ? `${row.open ? `${row.minutes} free` : 'space'} ${row.state}` : `${row.entry.item.id} ${row.state}`);
-
-test('the ribbon keeps every entry and offers only the open time still ahead', () => {
-    const rows = buildAgenda([
-        entry('gym', at(7), 60), entry('class', at(10), 120), entry('call', at(12, 30), 30), entry('review', at(14), 60),
-    ], at(9));
-    assert.deepEqual(outline(rows), [
-        'gym past', '60 free now', 'class next', 'space next', 'call next', '60 free next', 'review next',
-    ]);
-    assert.equal(rows[1].elapsed, 0.5);
-    assert.equal(rows[1].start.getHours(), 9);
-});
-
-test('an entry in progress is now, and its end starts the next opening', () => {
-    const rows = buildAgenda([entry('class', at(8, 30), 60), entry('lab', at(11), 60)], at(9));
-    assert.deepEqual([rows[0].state, rows[0].elapsed], ['now', 0.5]);
-    assert.deepEqual([rows[1].type, rows[1].minutes, rows[1].start.getHours()], ['gap', 90, 9]);
-});
-
-test('time before the first entry counts from now, and gone gaps are not offered', () => {
-    assert.deepEqual(outline(buildAgenda([entry('class', at(10), 60)], at(8))), ['120 free now', 'class next']);
-    assert.deepEqual(outline(buildAgenda([entry('gym', at(7), 60), entry('class', at(10), 60)], at(12))), ['gym past', 'space past', 'class past']);
-    assert.deepEqual(buildAgenda([], at(8)), []);
-});
-
-test('longer blocks stand taller and finished ones step back', () => {
-    const span = (minutes, state = 'next') => agendaSpan({ type: 'event', state, entry: entry('x', at(10), minutes) });
-    assert.ok(span(30) < span(60) && span(60) < span(120) && span(120) < span(240));
-    assert.ok(span(240, 'past') < span(30));
-    assert.ok(span(24 * 60) <= 9);
+test('the schedule opens on what matters now', () => {
+    const opening = (now, { current, next } = {}, view = 600) => openingMinute({ now, current, next, view });
+    // Now near the top, with a little of what came before it.
+    assert.equal(opening(at(9), { next: entry('class', at(10), 60) }), 9 * 60 - 45);
+    // At midnight the morning shows rather than the empty night before it.
+    assert.equal(opening(at(0, 30), { next: entry('gym', at(8), 60) }), 8 * 60 - 270);
+    // A gap of a few hours keeps now in view.
+    assert.equal(opening(at(13), { next: entry('call', at(16), 60) }), 13 * 60 - 45);
+    // An entry in progress starts the view, unless now would run off the bottom.
+    assert.equal(opening(at(9, 30), { current: entry('class', at(9), 60) }), 9 * 60 - 20);
+    assert.equal(opening(at(16), { current: entry('shift', at(8), 600) }), 16 * 60 - 300);
+    // After the last entry, the day behind you fills most of it.
+    assert.equal(opening(at(22)), 22 * 60 - 360);
+    assert.equal(opening(at(3)), 0);
 });
 
 test('a priority finds its hour by linked task or by name, preferring what is ahead', () => {
